@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# .NET build output
+bin/
+obj/
+TestResults/
+
+# Local scratch work
+.scratch/
+
+# Generated lockfiles (regenerate with `mise lock`)
+mise.lock
+
+# Claude Code: .claude/ is tracked; personal settings and worktrees are not
+.claude/settings.local.json
+.claude/worktrees/
+
+# macOS
+.DS_Store

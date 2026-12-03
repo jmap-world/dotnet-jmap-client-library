@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+version = 1
+
+# =============================================================================
+# Source Code and Configuration (BSD-2-Clause)
+# =============================================================================
+
+[[annotations]]
+path = [
+  "src/**",
+  "tests/**",
+  "docs/tools/**",
+  "**/*.cs",
+  "**/*.csproj",
+  "**/*.props",
+  "**/*.targets",
+  "**/*.sln",
+  "**/*.slnx",
+  ".claude/**",
+  ".github/**",
+  "justfile",
+  "**/*.toml",
+  "**/*.json",
+  "**/*.yml",
+  "**/*.yaml",
+  ".gitignore",
+  ".editorconfig",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+# =============================================================================
+# Documentation (CC-BY-4.0)
+# =============================================================================
+
+[[annotations]]
+path = ["docs/**", "**/*.md", "**/*.txt"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "CC-BY-4.0"
