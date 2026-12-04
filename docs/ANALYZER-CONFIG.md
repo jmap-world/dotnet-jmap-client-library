@@ -381,6 +381,10 @@ A planted violation was made in the worktree, observed and discarded.
 | A runtime dependency of a shipped assembly | `PrivateAssets="all"` removed from `Jmap.Core`'s PublicApiAnalyzers reference; lock files regenerated; build | `DEPEND001` naming the package |
 | A shipped project the layer table does not name | `src/Jmap.Probe/` referencing `Jmap.Core`; build of that project | `LAYER001`: an unnamed project may reference nothing |
 | `PrivateAssets` is compared without case | `PrivateAssets="All"` in `Jmap.Core`; locked restore and build | no error; build succeeds |
+| A code file without the header | the two header lines removed from `tests/Jmap.AotSmoke/Jmap.AotSmoke.csproj`; `reuse lint` with the old globs, then with the rewritten `REUSE.toml` | compliant, because a glob covered it; then that file, and no other, under "missing copyright and licensing information" |
+| Documents that quote the header | `reuse spdx` for `AGENTS.md` and the stage 1 plan | `CC-BY-4.0` and `CC0-1.0`: the annotations override the quoted lines |
+| A comment line in the API lock | `; probe`, `// probe` and `# probe` in turn as line 2 of `src/Jmap.Core/PublicAPI.Unshipped.txt`; build | `RS0017` each time: the line is read as a symbol, so the API lock files stay in `REUSE.toml` |
+| A comment line in a banned list | the four `BannedSymbols.txt` files open with two `//` header lines | accepted: their bans fire (above) |
 
 ### Not verified
 
