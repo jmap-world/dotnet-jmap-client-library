@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Aryan Ameri
+
 #:package Microsoft.CodeAnalysis.CSharp.Workspaces@5.12.0
 #:property TreatWarningsAsErrors=false
 #:property PublishAot=false

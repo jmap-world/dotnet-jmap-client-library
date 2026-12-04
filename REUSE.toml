@@ -1,10 +1,10 @@
-# SPDX-License-Identifier: BSD-2-Clause
+# SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 version = 1
 
 # =============================================================================
-# Source Code and Configuration (BSD-2-Clause)
+# Source Code and Configuration (MPL-2.0)
 # =============================================================================
 
 [[annotations]]
@@ -30,7 +30,7 @@ path = [
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "BSD-2-Clause"
+SPDX-License-Identifier = "MPL-2.0"
 
 # =============================================================================
 # Documentation (CC-BY-4.0)
@@ -41,3 +41,14 @@ path = ["docs/**", "**/*.md", "**/*.txt"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# =============================================================================
+# AI-generated documents (CC0-1.0): must come after Documentation to take
+# precedence. They carry no inline headers.
+# =============================================================================
+
+[[annotations]]
+path = ["docs/superpowers/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "CC0-1.0"
