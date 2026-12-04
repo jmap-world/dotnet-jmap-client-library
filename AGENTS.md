@@ -2,6 +2,16 @@
 
 These rules apply to every change in this repository, whether a person or a coding agent makes it.
 
+## Branches and pull requests
+
+Each stage of the umbrella specification is one pull request:
+
+- Commit a stage's SPEC, PLAN and work locally, on that stage's own branch.
+- Do not push while the stage is in progress. Push once, when the work is complete and `just ci`
+  passes, and open the stage's pull request.
+- If CI fails, fix it by updating that pull request. Do not open a second one.
+- The pull request is merged once CI is green. Push, and merge, only when the developer says so.
+
 ## Git commit messages
 
 Write commit messages in the Linux kernel's form:

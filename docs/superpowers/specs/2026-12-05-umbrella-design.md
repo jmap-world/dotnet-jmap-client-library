@@ -34,7 +34,8 @@ closed, and closes on evidence rather than on the existence of code.
 - The public API follows current .NET design practice and uses what C# 15 and .NET 11 provide:
   unions, `closed` hierarchies, extension members, static abstract interface members,
   `TimeProvider`, source generation, the in-box `System.Text.Json`, `ActivitySource` and `Meter`.
-- Every assembly publishes and runs under Native AOT.
+- Every assembly publishes and runs under Native AOT on Linux, Windows and macOS, each on x64 and
+  arm64.
 - The architecture is followed as written.
 - The analyzer configuration passes as measured.
 - The umbrella ends with packages on NuGet at version 1.0.
@@ -44,8 +45,7 @@ closed, and closes on evidence rather than on the existence of code.
 - JMAP extensions other than Mail: Blob management [RFC 9404], Quotas [RFC 9425], MDN [RFC 9007],
   S/MIME [RFC 9219], Calendars. The extension contract (§5 of the architecture) keeps them possible.
 - A local cache or offline store, other mail protocols, UI types, credential storage.
-- A devcontainer. Development happens on the macOS host; Linux is proven in CI.
-- Windows as a verified platform.
+- A devcontainer. Development happens on the macOS host; every platform is proven in CI.
 - A performance benchmark suite as a gate.
 
 ### Anti-goals
@@ -66,9 +66,11 @@ Each of these makes a stage a failure even when its code works:
 | --- | --- |
 | Scope | All of RFC 8620 and RFC 8621, plus JMAP over WebSocket [RFC 8887], a hosting and dependency-injection package, the JMAP-specific analyzer rules, and NuGet packaging through 1.0 |
 | Stage cut | A walking skeleton first; then `Jmap.Core` one layer at a time; then `Jmap.Mail` one entity at a time |
-| Development platform | The macOS host, natively. `osx-arm64` is locked as a third platform beside `linux-x64` and `linux-arm64`. |
-| Linux evidence | CI builds, tests and AOT-publishes on `linux-x64` and `linux-arm64` |
+| Platforms | `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`, `osx-x64` and `osx-arm64`, all locked |
+| Development platform | The macOS host (`osx-arm64`), natively |
+| Platform evidence | On every push, CI builds, tests and AOT-publishes on all six platforms in parallel, each on GitHub's native runner for it, with no emulation |
 | Runtime dependencies | `Jmap.Core`, `Jmap.Mail` and `Jmap.Client` have none. Third-party packages are for tests, tooling and the hosting package. |
+| Delivery | One pull request per stage. An agent commits locally on the stage's branch and pushes once, when the stage's work is complete. A CI failure is fixed by updating the pull request, which is merged when CI is green. |
 | Slow suites | The live-server suite and fuzzing run from their own `just` recipes and on-request workflows, never in `just ci` |
 | Analyzer exclusions | Granted only by the developer, one case at a time (§4 of this document, rule 2) |
 | Third-party packages | Adopted only with the developer's direct and explicit approval, one package at a time (rule 3) |
@@ -80,12 +82,13 @@ Each of these makes a stage a failure even when its code works:
 
 ## 4. Rules every stage inherits
 
-1. **The gate.** `just ci` passes on the macOS host and in CI on `linux-x64` and `linux-arm64`. It
-   runs a locked restore, a build with no warnings, the tests, the AOT smoke publish and run for
-   every shipped assembly, and the test suite published and run as a native executable. One
-   exemption is granted: a test project that hosts the C# compiler in-process, to test an
-   analyzer, a source generator or a compile failure, runs under the JIT only. Every other rule
-   applies to it.
+1. **The gate.** `just ci` passes on the macOS host, and CI passes on all six platforms. The .NET
+   gate runs on each platform: a locked restore, a build with no warnings, the tests, the AOT
+   smoke publish and run for every shipped assembly, and the test suite published and run as a
+   native executable. The repository checks, which do not vary by platform, run once in CI and in
+   `just ci`. One exemption is granted: a test project that hosts the C# compiler in-process, to
+   test an analyzer, a source generator or a compile failure, runs under the JIT only. Every other
+   rule applies to it.
 2. **No rule is relaxed by an agent.** Code is reshaped to satisfy a rule. An agent never adds an
    `.editorconfig` severity, a `NoWarn`, a `WarningsNotAsErrors`, a `#pragma` or a
    `[SuppressMessage]`, and never removes or weakens an analyzer or a compiler setting. When a rule
@@ -119,6 +122,10 @@ Each of these makes a stage a failure even when its code works:
    a stage that leans on a feature confirms its behaviour against current documentation and a
    build.
 9. **SPEC before PLAN, PLAN before code.** A stage starts when the stages it needs have closed.
+10. **One pull request per stage.** A stage's SPEC, PLAN and work are committed locally on its own
+    branch. Nothing is pushed until the work is complete and `just ci` passes on the host; the
+    branch is then pushed once and opened as the stage's pull request. A CI failure is fixed by
+    updating that pull request. It is merged when CI is green, and the stage closes with it.
 
 ## 5. Stage map
 
@@ -207,17 +214,18 @@ when" adds to rule 1; it never replaces it.
   - project references that enforce the layer direction between assemblies;
   - a banned-symbol list per assembly, with namespace-wide bans measured;
   - API lock files per assembly;
-  - `osx-arm64` added to the locked platforms and measured;
+  - the four platforms beyond the two measured ones added to the locked platforms and measured;
   - `mise.toml` as the one source of tool versions, with `global.json` held in step;
   - a `justfile` whose `ci` recipe is mirrored job for job by the CI workflow;
   - REUSE compliance, with an inline SPDX header on every code file and a check that fails on one
     without;
-  - agent instructions (`AGENTS.md`, `CLAUDE.md`), Markdown and workflow linting;
+  - agent instructions (`AGENTS.md`, `CLAUDE.md`), Markdown and workflow linting, and a secrets
+    scan;
   - the RFC texts under `docs/rfcs/`.
 - **Stops at:** no library behaviour. The sample code in `.scratch/measure/` is measurement
   material and is not carried over.
-- **Closes when:** `docs/ANALYZER-CONFIG.md` describes three platforms and three assemblies as
-  measured; `just ci` is green on the host and on both Linux architectures in CI; a planted
+- **Closes when:** `docs/ANALYZER-CONFIG.md` describes six platforms and three assemblies as
+  measured; `just ci` is green on the host and CI is green on all six platforms; a planted
   violation of each kind (analyzer rule, banned symbol, unformatted file, unlocked package,
   undeclared public member, reflection reached by the AOT compiler) fails the gate.
 
@@ -240,7 +248,8 @@ when" adds to rule 1; it never replaces it.
   payloads with the server and release each came from; the deviations register, as a document
   whose entries point at the payloads that motivate them; an on-request workflow that starts the
   servers.
-- **Stops at:** no library code. The servers are exercised with plain HTTP.
+- **Stops at:** no library code. The servers are exercised with plain HTTP. The servers run on
+  Linux and on the macOS host; the live suite is not part of the six-platform gate.
 - **Closes when:** from a clean machine, one recipe brings up all three servers and each returns a
   session resource to a seeded account; the corpus is in the repository.
 
@@ -518,10 +527,6 @@ design is taken from them.
 
 ## 10. Left to the stage SPECs
 
-- The form of commit messages and trailers, and the rest of the agent instructions (stage 1).
-- Whether CI also runs on macOS (stage 1).
-- Which linters and hooks join `just ci` beyond the build gate (stage 1).
-- How the SPDX header on code files is enforced (stage 1).
 - How a declared but unbuilt API satisfies the gate (stage 2).
 - Which layer holds properties and shapes, proposed as a change to the architecture (stage 4).
 - The property-testing and fuzzing mechanisms (stage 6).
