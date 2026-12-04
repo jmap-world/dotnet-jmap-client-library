@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Jmap.Mail</RootNamespace>
+    <!-- Turns on the trimming, AOT and single-file analyzers; consumers may publish Native AOT. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- A dependency not built as AOT- and trim-compatible fails the build (IL3058, IL2125). -->
+    <VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>
+    <VerifyReferenceTrimCompatibility>true</VerifyReferenceTrimCompatibility>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Jmap.Core/Jmap.Core.csproj" />
+  </ItemGroup>
+</Project>

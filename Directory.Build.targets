@@ -1,0 +1,50 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project>
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <!-- A project's own list, when it has one, applies beside the common one. -->
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/BannedSymbols.txt"
+                     Condition="Exists('$(MSBuildProjectDirectory)/BannedSymbols.txt')" />
+  </ItemGroup>
+
+  <!-- A shipped project is one under src/. The project references each may hold are declared here,
+       outside the project files, so that a project cannot grant itself one. A shipped project that
+       is not named here may reference nothing. -->
+  <PropertyGroup>
+    <IsShippedProject Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/'))">true</IsShippedProject>
+    <!-- Cleared first, so a value set in a project file is never kept. -->
+    <AllowedProjectReferences />
+    <AllowedProjectReferences Condition="'$(MSBuildProjectName)' == 'Jmap.Mail'">Jmap.Core</AllowedProjectReferences>
+    <AllowedProjectReferences Condition="'$(MSBuildProjectName)' == 'Jmap.Client'">Jmap.Core</AllowedProjectReferences>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)Nullable.Guard.targets" />
+
+  <!-- Project references cannot form a cycle, but nothing else stops Jmap.Mail from referencing
+       Jmap.Client. -->
+  <Target Name="GuardLayerDirection" BeforeTargets="CoreCompile" Condition="'$(IsShippedProject)' == 'true'">
+    <ItemGroup>
+      <_ForbiddenProjectReference Include="@(ProjectReference)"
+                                  Condition="!$([System.String]::Copy(';$(AllowedProjectReferences);').Contains(';%(ProjectReference.Filename);'))" />
+    </ItemGroup>
+
+    <Error Condition="'@(_ForbiddenProjectReference)' != ''"
+           Code="LAYER001"
+           File="$(MSBuildProjectFullPath)"
+           Text="$(MSBuildProjectName) references %(_ForbiddenProjectReference.Filename), which the layer table in Directory.Build.targets does not allow." />
+  </Target>
+
+  <!-- A package reference without PrivateAssets=all becomes a dependency of every consumer. -->
+  <Target Name="GuardRuntimeDependencies" BeforeTargets="CoreCompile" Condition="'$(IsShippedProject)' == 'true'">
+    <ItemGroup>
+      <_InheritedPackageReference Include="@(PackageReference)"
+                                  Condition="'%(PackageReference.PrivateAssets)' != 'all'" />
+    </ItemGroup>
+
+    <Error Condition="'@(_InheritedPackageReference)' != ''"
+           Code="DEPEND001"
+           File="$(MSBuildProjectFullPath)"
+           Text="$(MSBuildProjectName) references the package %(_InheritedPackageReference.Identity) without PrivateAssets=&quot;all&quot;; a shipped assembly has no runtime dependencies." />
+  </Target>
+</Project>

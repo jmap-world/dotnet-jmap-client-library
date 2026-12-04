@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Jmap.Core.Tests</RootNamespace>
+    <!-- The suite also publishes as a native executable, so the tests run exactly as a Native AOT
+         consumer would; it also puts the AOT analyzers over the test code. -->
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Jmap.Core/Jmap.Core.csproj" />
+  </ItemGroup>
+</Project>

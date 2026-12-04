@@ -4,47 +4,35 @@
 version = 1
 
 # =============================================================================
-# Source Code and Configuration (MPL-2.0)
+# Code that cannot hold a comment (MPL-2.0). Every other code file carries its
+# own header, so a file without one fails `reuse lint`.
 # =============================================================================
 
 [[annotations]]
 path = [
-  "src/**",
-  "tests/**",
-  "docs/tools/**",
-  "**/*.cs",
-  "**/*.csproj",
-  "**/*.props",
-  "**/*.targets",
-  "**/*.sln",
-  "**/*.slnx",
-  ".claude/**",
-  ".github/**",
-  "justfile",
-  "**/*.toml",
-  "**/*.json",
-  "**/*.yml",
-  "**/*.yaml",
-  ".gitignore",
-  ".editorconfig",
+  "global.json",
+  "**/packages.lock.json",
+  ".claude/settings.json",
+  "**/PublicAPI.Shipped.txt",
+  "**/PublicAPI.Unshipped.txt",
 ]
-precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "MPL-2.0"
 
 # =============================================================================
-# Documentation (CC-BY-4.0)
+# Documentation (CC-BY-4.0). The annotation overrides what a document contains,
+# because documents quote the code header.
 # =============================================================================
 
 [[annotations]]
-path = ["docs/**", "**/*.md", "**/*.txt"]
-precedence = "closest"
+path = ["**/*.md"]
+precedence = "override"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # =============================================================================
-# AI-generated documents (CC0-1.0): must come after Documentation to take
-# precedence. They carry no inline headers.
+# AI-generated documents (CC0-1.0): after Documentation, to take precedence.
+# They carry no inline headers.
 # =============================================================================
 
 [[annotations]]
@@ -52,3 +40,13 @@ path = ["docs/superpowers/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "CC0-1.0"
+
+# =============================================================================
+# RFC texts (IETF Trust), unchanged
+# =============================================================================
+
+[[annotations]]
+path = ["docs/rfcs/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "IETF Trust and the persons identified as authors of the code"
+SPDX-License-Identifier = "LicenseRef-IETF-Trust"

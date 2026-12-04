@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Aryan Ameri
+
+# Line endings are LF on every platform, so a Windows checkout builds the same bytes.
+* text=auto eol=lf

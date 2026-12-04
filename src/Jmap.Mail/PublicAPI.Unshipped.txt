@@ -1,0 +1,3 @@
+#nullable enable
+Jmap.Mail.Placeholder
+static Jmap.Mail.Placeholder.AssemblyName.get -> string!

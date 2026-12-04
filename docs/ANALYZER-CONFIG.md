@@ -3,17 +3,14 @@
 The compiler and analyzer configuration for the C# 15 JMAP client library, measured rather than
 assumed. Every claim below was observed on a build. The *Verification log* says how.
 
-The configuration lives as real files in a measurement solution at
-[`.scratch/measure/`](../.scratch/measure/). The solution has a library of C# 15 and JMAP-shaped
-samples and a TUnit test project. Those files are the configuration; this document explains them
-and does not repeat them.
+The configuration lives in the repository root and governs the three assemblies `Jmap.Core`,
+`Jmap.Mail` and `Jmap.Client`, their test projects and the AOT smoke app. Those files are the
+configuration; this document explains them and does not repeat them.
 
-**Status, measured 2026-12-01:** every decision is made. In a linux-arm64 container:
-- locked restore, the build (0 warnings, 0 errors) and the tests (6 of 6) pass;
-- the AOT smoke app publishes and runs;
-- the test suite publishes as a native executable and passes 6 of 6.
-
-The same sequence also passes as linux-x64 under emulation.
+**Status:** the rules were first measured on a sample library of C# 15 and JMAP-shaped code on
+2026-12-01. The repository was measured on the macOS host (osx-arm64) on 2026-12-05: `just ci`
+passes, with locked restore, the build (0 warnings, 0 errors), the tests on the JIT, the AOT smoke
+app and the native test runs. CI passed the same gate on the six native runners on 2026-12-05.
 
 ---
 
@@ -32,8 +29,11 @@ The same sequence also passes as linux-x64 under emulation.
 | Tests | TUnit, with internal test classes and internal test methods. |
 | JMAP-specific checks | Deferred. No in-repo analyzer yet. |
 | SDK pin | Exact (`rollForward: disable`). |
-| Native AOT | Enforced by publishing, not just analysed. A smoke app that roots the whole library is published with the AOT compiler, and the TUnit suite is published as a native executable and run. The library also verifies that every dependency is AOT- and trim-compatible. |
-| Platforms | `linux-x64` and `linux-arm64`. Development happens in a Linux devcontainer, and Native AOT does not cross-compile between operating systems. |
+| Native AOT | Enforced by publishing, not just analysed. A smoke app that roots all three libraries is published with the AOT compiler, and each TUnit suite is published as a native executable and run. Each library also verifies that every dependency is AOT- and trim-compatible. |
+| Platforms | `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`, `osx-x64` and `osx-arm64`, each proven on its own native GitHub runner (`ubuntu-26.04`, `ubuntu-26.04-arm`, `windows-2025`, `windows-11-arm`, `macos-26-intel`, `macos-26`). Native AOT does not cross-compile, so no machine proves another's platform. Development happens on the macOS host (`osx-arm64`). |
+| Licence headers | Every code file that can hold a comment starts with the two-line MPL-2.0 header. `IDE0073` enforces it on C# files and `reuse lint` on the rest. |
+| Layers and dependencies | `LAYER001` fails a project reference the layer table does not allow. `DEPEND001` fails a package reference of a shipped assembly without `PrivateAssets="all"`. |
+| In-source suppression | `S1309` reports `#pragma warning disable` and `[SuppressMessage]`; `RS0030` reports both suppression attributes, which are banned. |
 | Deprecations and graph drift | `CS0618` (use of an `[Obsolete]` API) and `NU1603` (a transitive package resolved above any requested version) are errors, unlike carscale's research. With an exact SDK pin and lock files, they appear only on a deliberate bump. |
 
 ## Versions
@@ -59,23 +59,32 @@ Each package is at its latest stable release as of 2026-12-01.
 
 | File | What it does |
 |---|---|
-| `global.json` | Pins SDK 11.0.100 exactly (`rollForward: disable`), and selects Microsoft.Testing.Platform for `dotnet test`. |
+| `mise.toml` | Pins every tool: the .NET SDK, `just`, `jq`, REUSE, actionlint, zizmor, pinact and betterleaks. It is the one place a tool version is written. |
+| `global.json` | Pins SDK 11.0.100 exactly (`rollForward: disable`), and selects Microsoft.Testing.Platform for `dotnet test`. `just versions` keeps it equal to `mise.toml`. |
+| `nuget.config` | Clears inherited package sources and maps every package to nuget.org, so a machine's own NuGet configuration cannot change what restores. |
+| `.gitattributes` | LF line endings on every platform, so a Windows checkout builds the same bytes. |
 | `Directory.Build.props` | Compiler, analyzer, audit and restore settings. See below. |
-| `Directory.Build.targets` | Adds `BannedSymbols.txt` and imports the nullable guard. |
+| `Directory.Build.targets` | Adds the common `BannedSymbols.txt` and each project's own, holds the layer table and the two reference guards, and imports the nullable guard. |
 | `Directory.Packages.props` | Central package management. Every analyzer, and CSharpier.MsBuild, is a `GlobalPackageReference`, so each project gets it with `PrivateAssets=all` and with no compile or runtime assets. PublicApiAnalyzers and TUnit are versioned here and referenced per project. |
-| `.editorconfig` | `dotnet_analyzer_diagnostic.severity = error`, `roslynator_analyzers.enabled_by_default = true`, the style and naming rules, the exclusions (each with its reason), and 140 Sonar rules turned on by name. |
-| `BannedSymbols.txt` | Bans: reading the clock directly, picking a `TimeProvider`, `Guid.NewGuid`, `Random`, constructing `HttpClient`, reading environment variables, and `Console`. Each entry carries its reason. |
+| `.editorconfig` | `dotnet_analyzer_diagnostic.severity = error`, `roslynator_analyzers.enabled_by_default = true`, the style and naming rules, the licence header template, the exclusions (each with its reason), and 140 Sonar rules turned on by name. |
+| `BannedSymbols.txt` | Bans: reading the clock directly, picking a `TimeProvider`, `Guid.NewGuid`, `Random`, constructing `HttpClient`, reading environment variables, `Console`, and the two suppression attributes. Each entry carries its reason. |
+| `src/Jmap.*/BannedSymbols.txt` | Each assembly's own bans. See *Banned symbols*. |
 | `Nullable.Guard.targets` | `NULL001` fails the build on `#nullable disable` or `restore`, or on `#pragma warning disable CS86xx`. |
-| `src/Jmap/Jmap.csproj` | `IsAotCompatible` (turns on the trimming, AOT and single-file analyzers); `VerifyReferenceAotCompatibility` and `VerifyReferenceTrimCompatibility`, so a dependency not built as AOT- and trim-compatible fails the build (`IL3058`, `IL2125`); and PublicApiAnalyzers. |
-| `src/Jmap/PublicAPI.*.txt` | The public-API lock, the .NET counterpart of jmap-client's `public-api.txt`. |
-| `tests/Jmap.Tests/Jmap.Tests.csproj` | `PublishAot`: the suite also publishes as a native executable, and the AOT analyzers cover the test code. |
-| `tests/Jmap.AotSmoke/` | A two-line program with `PublishAot` and `<TrimmerRootAssembly Include="Jmap" />`. Publishing it makes the AOT compiler analyse every member of the library. |
+| `Jmap.slnx` | The three libraries, their three test projects and the smoke app. |
+| `src/Jmap.Core/`, `src/Jmap.Mail/`, `src/Jmap.Client/` | The three shipped assemblies. Each project sets `IsAotCompatible` (turns on the trimming, AOT and single-file analyzers); `VerifyReferenceAotCompatibility` and `VerifyReferenceTrimCompatibility`, so a dependency not built as AOT- and trim-compatible fails the build (`IL3058`, `IL2125`); and references PublicApiAnalyzers. Each holds a placeholder type until stage 2 declares the API. |
+| `src/Jmap.*/PublicAPI.*.txt` | The public-API lock of each assembly. |
+| `tests/Jmap.Core.Tests/`, `tests/Jmap.Mail.Tests/`, `tests/Jmap.Client.Tests/` | One TUnit project per assembly, with `PublishAot`: each suite also publishes as a native executable, and the AOT analyzers cover the test code. |
+| `tests/Jmap.AotSmoke/` | A small program with `PublishAot` and a `TrimmerRootAssembly` for each of the three libraries. Publishing it makes the AOT compiler analyse every member of all three. |
 | `tests/.editorconfig` | The four test-only exclusions. |
-| `**/packages.lock.json` | Lock files, one per project, each with a section for each of the two Linux platforms. Generate them inside Linux; see *Native AOT*. |
+| `**/packages.lock.json` | Lock files, one per project, each with seven sections: the framework and the six platforms. They are generated on the macOS host. |
+| `justfile` | Every check as a recipe. `just ci` runs them all; see *The gate*. |
+| `.github/workflows/ci.yml` | Runs the same recipes: the repository checks once on Linux, the .NET gate on each of the six runners. |
+| `.github/actionlint.yaml` | Declares the two `ubuntu-26.04` runner labels actionlint does not yet know, and nothing else. |
+| `REUSE.toml` | Licences the files that cannot hold a header. See *Licence headers*. |
 
 `Directory.Build.props` sets:
 - the language: `net11.0`, `LangVersion 15.0`, `Nullable`, `ImplicitUsings`;
-- `RuntimeIdentifiers` `linux-x64;linux-arm64`, so every restore locks both platforms;
+- `RuntimeIdentifiers` naming the six platforms, so every restore locks all six;
 - compiler strictness: `Features=strict`, `WarningLevel 9999`;
 - warnings as errors: `TreatWarningsAsErrors`, `CodeAnalysisTreatWarningsAsErrors` and
   `MSBuildTreatWarningsAsErrors`;
@@ -112,7 +121,7 @@ each entry in `.editorconfig`.
 | `MA0219` | everywhere | `lang` is not a standard XML documentation attribute. |
 | `RCS1181` | everywhere | `//` explains why; `///` says what a consumer needs. The rule also breaks `NX0001`'s `// !` justification. |
 | `S2360` | everywhere | `CancellationToken cancellationToken = default` is the .NET convention. `RS0026`/`RS0027` still police optional parameters across overloads. |
-| `S1451` | everywhere | Licence headers are not decided. REUSE is the tool if they are wanted. |
+| `S1451` | everywhere | `IDE0073` enforces the licence header, through `file_header_template`. |
 | `MA0137`, `S4261` | tests | Test methods are named after a behaviour; nothing awaits them by name. |
 | `CS1591` | tests | Tests carry no XML docs. The doc file is still generated so `IDE0005` runs. |
 | `IDE0058` | tests | An awaited TUnit assertion returns the asserted value; discarding it is how every assertion reads. |
@@ -134,12 +143,87 @@ Kept on where an exclusion was possible, with the code shaped to satisfy the rul
 | `S4017`, `S4018` | The two contradict each other on a generic helper that reads a JSON list. Passing the `JsonTypeInfo<List<T>>` in trips `S4017`; looking it up inside makes `T` non-inferable and trips `S4018`. Both are kept: each route is a typed `Endpoint<T>` that carries its contract (a C# 11 `required` init property), and the fetch is an extension method that infers `T` from the endpoint. Found while rewriting tarnook's `LocationService`. |
 | `S3060`, `MA0038` | A closed hierarchy's routing switch lives in an extension member that switches on the value from outside, not in a `this switch` inside the base type. `[LoggerMessage]` methods are `static` and take the `ILogger` as a parameter, which also removes the logger field `S1312` would object to. |
 
+## Licence headers
+
+Every file that can hold a comment starts with these two lines, in its own comment syntax, below
+any line that must come first (an XML declaration):
+
+```text
+SPDX-License-Identifier: MPL-2.0
+Copyright (c) 2026 Aryan Ameri
+```
+
+- C# files: `file_header_template` in `.editorconfig` declares the header, and `IDE0073` fails the
+  build on a file that does not start with it.
+- Every other file: `reuse lint` (`just reuse`) fails on a file with no licence or copyright
+  information.
+- `REUSE.toml` names only what cannot hold a comment: `global.json`, `.claude/settings.json`, the
+  lock files and the `PublicAPI.*.txt` files. The API lock reads any extra line as a symbol
+  (`RS0017`), so it cannot carry a header. `BannedSymbols.txt` accepts `//` lines and carries one.
+- Markdown is CC-BY-4.0 and the documents under `docs/superpowers/` are CC0-1.0, by annotation
+  with override precedence: documents quote the header, which would otherwise be read as their
+  licence.
+- `docs/rfcs/` holds the RFC texts, unchanged, under `LicenseRef-IETF-Trust`.
+
+## Banned symbols
+
+The common `BannedSymbols.txt` applies to every project. Each shipped assembly adds its own list
+beside it:
+
+| Assembly | Banned | Why |
+|---|---|---|
+| `Jmap.Core`, `Jmap.Mail` | the namespaces `System.Threading.Tasks`, `System.Net`, `System.IO`; the type `System.Environment` | Layers 1 to 3 have no effects. |
+| `Jmap.Client` | the namespace `System.Text.Json` | Nothing above Codec speaks JSON; Exchange passes bytes. |
+
+A namespace-wide entry (`N:`) reaches nested namespaces: `System.Net.Http.HttpMethod` reports
+`System.Net`. The implicit usings do not trip it. A banned type named only in a signature is not
+reported; see *Not enforced*.
+
+## Reference guards
+
+`Directory.Build.targets` declares the project references each shipped project may hold, outside
+the project files, so a project cannot grant itself one. A shipped project is one under `src/`.
+
+| Project | May reference |
+|---|---|
+| `Jmap.Core` | nothing |
+| `Jmap.Mail` | `Jmap.Core` |
+| `Jmap.Client` | `Jmap.Core` |
+
+- `LAYER001` fails the build on any other project reference. A shipped project the table does not
+  name may reference nothing.
+- `DEPEND001` fails the build on a package reference of a shipped project without
+  `PrivateAssets="all"`, which would become a runtime dependency of every consumer. The comparison
+  ignores case.
+- A new reference also changes the lock files, so a locked restore reports `NU1004` before either
+  guard is reached. Regenerate the lock files to see the guard.
+
+## The gate
+
+`just ci` runs every check and then fails if one of them changed the worktree. It compares the
+worktree's state before and after, so it can run on a worktree that is already dirty.
+
+| Recipe | What it checks | Where CI runs it |
+|---|---|---|
+| `reuse` | licence and copyright information on every file | `checks` |
+| `workflows` | actionlint, zizmor's auditor persona and pinact's pinning check, with a GitHub token | `checks` |
+| `secrets` | betterleaks over the history of every ref, `docs/rfcs` excepted; refuses a shallow clone | `checks` |
+| `versions` | `global.json` names the SDK `mise.toml` pins | `checks` |
+| `mirror` | the workflow runs each of these recipes as a step of the right job | `checks` |
+| `restore` | locked restore | each of the six runners |
+| `build` | the build, warnings as errors, CSharpier's check included | each of the six runners |
+| `test` | the tests on the JIT | each of the six runners |
+| `aot-smoke` | publishes the smoke app with the AOT compiler and runs it | each of the six runners |
+| `aot-test` | publishes each test project as a native executable and runs it | each of the six runners |
+
+`just fmt` formats the C# files and is outside the gate.
+
 ---
 
 ## How much of each package is on
 
-Rule counts were read from each analyzer assembly's `SupportedDiagnostics` by a small file-based
-C# program that loads the DLL.
+Rule counts were read from each analyzer assembly's `SupportedDiagnostics` and
+`IsEnabledByDefault`.
 
 | Package | Rules | Off by default | What turns those on | Verified by |
 |---|---|---|---|---|
@@ -154,13 +238,13 @@ C# program that loads the DLL.
 
 `dotnet_analyzer_diagnostic.severity = error` raises the severity of rules that are already on. It
 does not turn on a rule that ships off. Sonar has no switch of its own, so its list must be
-regenerated on every Sonar upgrade, or a new off-by-default rule is silently absent. The counting
-program is [`tools/count-analyzer-rules.cs`](tools/count-analyzer-rules.cs).
+regenerated on every Sonar upgrade, or a new off-by-default rule is silently absent.
 
 ## What the configuration makes code look like
 
-These rules fired on drafts of the samples. In each case the code was wrong, so the code was fixed
-and no rule was excluded. They are the best preview of what agents will be pushed to write.
+These rules fired on drafts of the sample library's code. In each case the code was wrong, so the
+code was fixed and no rule was excluded. They are the best preview of what agents will be pushed to
+write.
 
 - **One type per file** (`MA0048`), with nested types exempt.
 - **Documentation:** `<param>` on positional records (`RCS1141`), and `<exception cref="…">` on
@@ -211,13 +295,13 @@ and no rule was excluded. They are the best preview of what agents will be pushe
   extension indexers and labelled statements, and its output raises no style rule. The
   `when_on_single_line` expression-body settings accept its multi-line wrapping.
 - **PublicApiAnalyzers tracks extension blocks** and the members unions generate. Records and
-  unions produce a lot of API surface: 284 lines for the samples.
+  unions produce a lot of API surface: 284 lines for the sample library.
 - **Locked restore works.** A changed package version fails with `NU1004` under
   `ContinuousIntegrationBuild=true`.
 - **In-source suppressions are build errors.** Sonar's `S1309`, one of the off-by-default rules now
-  named, reports every `#pragma warning disable` as an error, so "never silence a rule in code" is
-  enforced mechanically, not by convention. (`[SuppressMessage]` attributes, the other in-source
-  route, were not probed.)
+  named, reports every `#pragma warning disable` and every `[SuppressMessage]` as an error. It does
+  not report `[UnconditionalSuppressMessage]`; `RS0030` reports both attributes, which are banned.
+  "Never silence a rule in code" is enforced mechanically, not by convention.
 
 ## Native AOT
 
@@ -225,52 +309,46 @@ and no rule was excluded. They are the best preview of what agents will be pushe
 agree that the only proof is the AOT compiler itself (`ilc`), which runs only on publish.
 Enforcement therefore has two parts. They catch different things.
 
-| Check | Command (inside the Linux devcontainer) | What it catches |
+| Check | Recipe | What it catches |
 |---|---|---|
-| Smoke app | `dotnet publish tests/Jmap.AotSmoke/Jmap.AotSmoke.csproj -c Release -r <rid>`, then run the binary | `TrimmerRootAssembly` makes the AOT compiler analyse **every member of the library**, reached or not. |
-| Native test suite | `dotnet publish tests/Jmap.Tests/Jmap.Tests.csproj -c Release -r <rid>`, then run `bin/Release/net11.0/<rid>/publish/Jmap.Tests` | Proves **behaviour** under Native AOT: source-generated JSON, unions and feature switches run as a consumer's AOT app would run them. Analyses only code the tests reach. |
+| Smoke app | `just aot-smoke`: publishes `tests/Jmap.AotSmoke` to `artifacts/aot/` and runs it | `TrimmerRootAssembly` makes the AOT compiler analyse **every member of the three libraries**, reached or not. |
+| Native test suites | `just aot-test`: publishes each test project to `artifacts/aot/` and runs it | Proves **behaviour** under Native AOT, as a consumer's AOT app would run it. Analyses only code the tests reach. |
 
-Measured with reflection hidden from the build-time analyzers by a `#pragma` (the AOT compiler
-does not read pragmas):
+Measured on the sample library with reflection hidden from the build-time analyzers by a `#pragma`
+(the AOT compiler does not read pragmas):
 - **the smoke publish failed** with `IL2026` and `IL3050` as errors, because
   `TreatWarningsAsErrors` reaches the AOT compiler;
 - **the native test publish passed**, because no test reached that code.
 
-Hence both. The `<rid>` is `linux-arm64` or `linux-x64`.
+Hence both. In this repository a `#pragma` fails the build first (`S1309`), so the probe hides the
+reflection by setting `IsAotCompatible` to `false` in one project instead.
 
-**What runs where:**
-- Native AOT compiles for the operating system it runs on; it can't publish Linux binaries from
-  macOS or Windows.
-- The .NET 11 AOT SDK image links with gcc, which can't cross-compile between architectures
-  either. A `linux-x64` publish from an arm64 container failed (`gcc: unrecognized command-line
-  option '--target=x86_64-linux-gnu'`).
-- So each architecture verifies on its own machine: an arm64 devcontainer on Apple silicon checks
-  `linux-arm64`, and x64 CI checks `linux-x64`. Both were measured; x64 ran under emulation.
+**What runs where:** neither recipe names a platform, so each compiles for the machine it runs on.
+Native AOT does not cross-compile, so each of the six platforms is verified on its own CI runner,
+and the macOS host verifies `osx-arm64`.
 
-**Toolchain:** a C compiler and linker plus zlib. Microsoft's `mcr.microsoft.com/dotnet/sdk:11.0-aot`
-image (SDK 11.0.100, Ubuntu 26.04) ships gcc and zlib and needs nothing added. On macOS the Xcode
-command-line tools suffice. The `xcode-select: … requires Xcode` line they print is harmless.
+**Toolchain:** a C compiler and linker. Each runner image ships one that the AOT compiler finds
+without setup, so the workflow installs only the SDK and `just`. On macOS the Xcode command-line
+tools suffice. The `xcode-select: … requires Xcode` line they print, the linker's notes about
+debug-map objects, and the alignment notes on `osx-x64` about the runtime's own native libraries
+are harmless.
 
-**Lock files:**
-- Each of the three projects locks a section for each of the two platforms. A fresh machine
-  downloads both platforms' AOT compiler packages (about 170 MB each).
-- **Restore inside Linux only.** For an app with `PublishAot` and no platform set, the SDK picks
-  the platform it is running on. On the Mac host that is `osx-arm64`, which is not locked, so a
-  locked restore fails with `NU1004` and an unlocked one would add an `osx-arm64` section.
-  `UseCurrentRuntimeIdentifier=false` does not change this (measured).
-- Inside a Linux container the host platform is one of the two locked, and the lock files above
-  were generated there. A locked restore on the other architecture succeeded against them.
+**Timings** (CI, 2026-12-05, clean runners, no package cache):
 
-**Timings** (linux-arm64 container, warm package cache):
+| Runner | Install SDK and `just` | Locked restore | Build | Tests (JIT) | Smoke publish and run | Native test publish and run | Package cache |
+|---|---|---|---|---|---|---|---|
+| `linux-x64` | 14 s | 24 s | 11 s | 3 s | 7 s | 101 s | 2.4 GB |
+| `linux-arm64` | 13 s | 15 s | 11 s | 2 s | 8 s | 98 s | 2.4 GB |
+| `win-x64` | 32 s | 90 s | 12 s | 4 s | 13 s | 107 s | 2.7 GB |
+| `win-arm64` | 110 s | 65 s | 10 s | 3 s | 15 s | 111 s | 2.7 GB |
+| `osx-x64` | 40 s | 25 s | 18 s | 3 s | 19 s | 125 s | 2.4 GB |
+| `osx-arm64` | 29 s | 27 s | 13 s | 2 s | 10 s | 148 s | 2.4 GB |
 
-| Step | Time |
-|---|---|
-| Locked restore | 1 s |
-| Build | 2 s |
-| Tests (JIT) | 1 s |
-| Smoke publish | 3 s |
-| Native test publish | 15 s |
-| Native test run | under 1 s |
+No restore comes near three minutes, so CI keeps no package cache and restores fresh.
+
+**Lock files:** each project locks seven sections, the framework and the six platforms, so a locked
+restore succeeds on any of them. They are generated on the macOS host. A fresh machine downloads
+the AOT compiler packages for every platform the lock files name.
 
 ## Not enforced
 
@@ -279,6 +357,7 @@ command-line tools suffice. The `xcode-select: … requires Xcode` line they pri
 | `CA1062` on extension-block receivers | A classic `this Session session` extension method is reported when it dereferences `session`. The same dereference inside `extension(Session session) { … }` is not. Receivers in extension blocks get no null-guard enforcement; agents must write `ArgumentNullException.ThrowIfNull(receiver)` by convention. |
 | `<param>` on a union crashes the compiler | A `<param>` tag in a `union` declaration's XML doc makes the C# 15 GA compiler fail with `CS1569: Error writing to XML documentation file: Object reference not set`. No rule asks for one; an agent writing one by hand hits this. |
 | `this.` qualification | `dotnet_style_qualification_for_* = false:error` is in `.editorconfig`, but `IDE0003` does not fire during a command-line build, even with `dotnet_diagnostic.IDE0003.severity = error` and on a minimal `this._field`. The editor shows it; the build does not enforce it. |
+| A banned type named only in a signature | BannedApiAnalyzers reports a banned symbol where code uses it or an attribute applies it. A return type, parameter type or property type that is never used in a body is not reported: `Task RunAsync(Stream stream, …)` on an interface in `Jmap.Core` builds. The in-repo analyzer of stage 5 closes this. |
 | Every public throw is a `JmapException` | Part of the deferred JMAP-specific analyzer. |
 | Raw `JsonElement` only in sanctioned escape hatches | The same. |
 
@@ -314,33 +393,37 @@ Each of these fails silently or misleads.
     apply analyzer code fixes; layout goes through CSharpier only.
 12. **`IsAotCompatible` is not AOT verification.** Reflection hidden from the analyzers passed the
     build and failed only at an AOT publish. A publish that roots the library is the check.
-13. **Restoring on the macOS host breaks the Linux lock files.** The `PublishAot` smoke app's
-    platform defaults to the host's; restore inside the devcontainer.
-14. **A file-local type can't appear in the signature of any member of a non-file type**, private
+13. **A file-local type can't appear in the signature of any member of a non-file type**, private
     ones included (`CS9051`). Helpers that take or return file-local types live in file-local
     classes too, and the public type calls into them from method bodies.
+14. **A lock-file mismatch hides the reference guards.** A new reference changes the lock files,
+    so a locked restore fails with `NU1004` before `LAYER001` or `DEPEND001` can run. Regenerate the
+    lock files with `--force-evaluate` to see the guard.
+15. **A `#pragma` cannot hide reflection for a probe.** `S1309` fails the build first. Setting
+    `IsAotCompatible` to `false` in one project hides it from the build-time analyzers instead.
+16. **A build entered through a symlinked path loses `.editorconfig`.** On macOS, `mktemp -d`
+    returns a path under `/var`, a symlink to `/private/var`. A clone there, built from that path,
+    reported `MA0211`, which `.editorconfig` turns off; built from its real path, it passed. Build
+    from a path without a symlink in it.
 
 ## Verification log
 
-Runs were on osx-arm64 with SDK 11.0.100, except where a row says Linux. The Linux rows used the
-`mcr.microsoft.com/dotnet/sdk:11.0-aot` image (SDK 11.0.100) under OrbStack, on a clean copy.
+These rows were measured on the sample library of 2026-12-01, on osx-arm64 with SDK 11.0.100,
+except where a row says Linux. The Linux rows used the `mcr.microsoft.com/dotnet/sdk:11.0-aot`
+image (SDK 11.0.100).
 
 | Claim | How | Result |
 |---|---|---|
-| Final sequence, Linux arm64 | locked restore, build, test, smoke publish and run, native test publish and run | all exit 0; 6 of 6 tests both ways; lock files unchanged |
-| Final sequence, Linux x64 (emulated) | the same, starting from the arm64-generated lock files | all exit 0; 6 of 6 natively |
 | The AOT compiler catches what the analyzers miss | reflection behind `#pragma warning disable IL2026, IL3050`; smoke publish on macOS and on linux-arm64 | publish failed: `IL2026`, `IL3050` as errors |
 | The native test run does not | the same probe; native test publish | passed (code not reached) |
-| No cross-architecture publish in the AOT image | `-r linux-x64` from an arm64 container | gcc rejects `--target=x86_64-linux-gnu` |
-| Locked restore on the macOS host | `dotnet restore --locked-mode` with Linux lock files | `NU1004` (the smoke app's host platform); unchanged with `UseCurrentRuntimeIdentifier=false` |
 | In-source suppression | `#pragma warning disable` in library code | `S1309` |
 | `this.` qualification | `this._seed` in a minimal file, with and without `IDE0003` named | silent both ways |
 | The config on existing code | tarnook's `workforce-api-client` `LocationService.cs`, `ServiceBase.cs`, `ILocationService.cs`, unchanged, private dependencies stubbed | 350 distinct findings across 41 rules, among them a duplicated branch condition (`S1862`), disabled TLS validation (`S4830`, `MA0039`), undisposed requests (`CA2000`) and non-AOT-compatible dependencies (`IL3058`, `IL2125`) |
-| Final build (macOS) | `dotnet build Measure.slnx -bl` | exit 0, 0 warnings, 0 errors |
-| Final tests (macOS) | `dotnet test --solution Measure.slnx` | 6 total, 6 succeeded |
+| Final build (macOS) | `dotnet build -bl` of the sample library | exit 0, 0 warnings, 0 errors |
+| Final tests (macOS) | `dotnet test` of the sample library | 6 total, 6 succeeded |
 | Locked restore | `dotnet restore --locked-mode`; then a changed TUnit version under `ContinuousIntegrationBuild=true` | exit 0; then `NU1004` |
 | CI-mode build | `dotnet build -p:ContinuousIntegrationBuild=true` | exit 0 |
-| Rule counts per package | [`tools/count-analyzer-rules.cs`](tools/count-analyzer-rules.cs), a file-based C# app that loads each analyzer DLL and reads `SupportedDiagnostics` and `IsEnabledByDefault`. Run it as `LIST=S dotnet run count-analyzer-rules.cs -- <path to SonarAnalyzer.CSharp.dll>` to list Sonar's off-by-default ids. | the coverage table above |
+| Rule counts per package | each analyzer assembly loaded and its `SupportedDiagnostics` and `IsEnabledByDefault` read | the coverage table above |
 | The global switch misses Sonar's off-by-default rules | a 5-operator expression; then `S1067` named | silent; then fired |
 | Sonar complexity once named | a method with cognitive complexity 25 | `S3776` (limit 15) and `S134` |
 | Sonar union-body crash gone | pattern variables in a union property and in a union method | no `AD0001` |
@@ -362,11 +445,67 @@ Runs were on osx-arm64 with SDK 11.0.100, except where a row says Linux. The Lin
 | `IDE0005` with no doc file | `GenerateDocumentationFile=false` in tests | `EnableGenerateDocumentationFile` as an error |
 | Trailing editorconfig comment | `= none   # …` on `MA0174` | the rule stopped firing |
 
+### The repository gate
+
+Measured in this repository on the macOS host (osx-arm64, SDK 11.0.100), except rows that name CI.
+A planted violation was made in the worktree, observed and discarded.
+
+| Claim | How | Result |
+|---|---|---|
+| Which rule reports `[SuppressMessage]` before the ban | `[SuppressMessage]` on a class and `[UnconditionalSuppressMessage]` on a method in `Jmap.Core`, with only the common list as measured; `dotnet build src/Jmap.Core/Jmap.Core.csproj` | `S1309` on `[SuppressMessage]`; nothing on `[UnconditionalSuppressMessage]`, `Task`, `System.Net`, `System.IO` or `Environment` |
+| The two suppression attributes are banned | the same probe, with the two `T:` entries in the common list | `RS0030` on both attributes; `S1309` as before |
+| Each assembly's own list applies beside the common one | the same probe, with `src/Jmap.Core/BannedSymbols.txt` | `RS0030` on `Task`, `System.Net`, `System.IO` and `Environment` |
+| A namespace-wide entry reaches nested namespaces | `System.Net.Http.HttpMethod.Get` in the same probe, against `N:System.Net` | `RS0030` naming `System.Net` |
+| A banned type named only in a signature | an interface in `Jmap.Core` returning `Task`, taking a `Stream`, with an `IPAddress` property | no `RS0030` (only `RS0016` for the new API); recorded under *Not enforced* |
+| `Jmap.Client`'s own list | `JsonElement.ValueKind` in `Jmap.Client`; `dotnet build src/Jmap.Client/Jmap.Client.csproj` | `RS0030` naming `System.Text.Json` |
+| The common list reaches `Jmap.Client` | `DateTime.UtcNow` in the same probe | `RS0030` naming `DateTime.UtcNow` |
+| A reference against the layer direction | `Jmap.Mail` references `Jmap.Client`; locked restore, then lock files regenerated with `--force-evaluate` and a build | before the guard: `NU1004` from the locked restore, then the build succeeds; with the guard: `LAYER001` |
+| A runtime dependency of a shipped assembly | `PrivateAssets="all"` removed from `Jmap.Core`'s PublicApiAnalyzers reference; lock files regenerated; build | `DEPEND001` naming the package |
+| A shipped project the layer table does not name | `src/Jmap.Probe/` referencing `Jmap.Core`; build of that project | `LAYER001`: an unnamed project may reference nothing |
+| `PrivateAssets` is compared without case | `PrivateAssets="All"` in `Jmap.Core`; locked restore and build | no error; build succeeds |
+| A shipped project that grants itself references | `src/Jmap.Probe/` setting `AllowedProjectReferences` to `Jmap.Core;Jmap.Client` in its own file and referencing both; build of that project | before the guard cleared the property: build succeeds; after: `LAYER001` |
+| A code file without the header | the two header lines removed from `tests/Jmap.AotSmoke/Jmap.AotSmoke.csproj`; `reuse lint` with the old globs, then with the rewritten `REUSE.toml` | compliant, because a glob covered it; then that file, and no other, under "missing copyright and licensing information" |
+| Documents that quote the header | `reuse spdx` for `AGENTS.md` and the stage 1 plan | `CC-BY-4.0` and `CC0-1.0`: the annotations override the quoted lines |
+| A comment line in the API lock | `; probe`, `// probe` and `# probe` in turn as line 2 of `src/Jmap.Core/PublicAPI.Unshipped.txt`; build | `RS0017` each time: the line is read as a symbol, so the API lock files stay in `REUSE.toml` |
+| A comment line in a banned list | the four `BannedSymbols.txt` files open with two `//` header lines | accepted: their bans fire (above) |
+| The .NET gate as recipes | `just reuse restore build test aot-smoke aot-test` | exit 0; 0 warnings; 3 tests on the JIT; the smoke app exits 0; 1 test in each native run |
+| `global.json` names another SDK than `mise.toml` | `11.0.101` in `global.json`; `just versions` | `versions: mise.toml pins dotnet '11.0.100' and global.json names '11.0.101'`, exit 1 |
+| A secret on another branch | a fabricated `ghp_` token committed on a local branch `probe-secret`; `just secrets` from `stage-01-foundation` | `github-pat` in `probe.txt` at that commit, exit 1; after the branch is deleted, no leaks, exit 0 |
+| A shallow clone | `git clone --depth 1` of the branch; `just secrets` in it | `secrets: this is a shallow clone; the scan needs the whole history`, exit 1 |
+| A secret added and removed on a merged branch | a scratch repository: a `ghp_` token added and removed on a branch, merged with `--no-ff` after `main` moved, the branch deleted; `just secrets` | with the path filter alone, 2 of 5 commits scanned and no leaks; with `--full-history`, `github-pat` in `probe.txt`, exit 1 |
+| The workflow passes its own checks | `just workflows mirror` | actionlint and pinact silent; zizmor "No findings to report"; exit 0 |
+| An action referenced by tag | the first `actions/checkout` changed to `@v7`; `just workflows` | zizmor `unpinned-uses` (high) on that line, exit 1 |
+| A gate recipe the workflow does not run | `fmt` added to `_gate`; `just mirror` | `mirror: .github/workflows/ci.yml: the job dotnet has no step 'run: just fmt'`, exit 1 |
+| A gate step in the wrong job | the `Build` step moved from `dotnet` to `checks`; `just mirror` | `… the job dotnet has no step 'run: just build'`, exit 1 |
+| Everything on the host | `just ci` | exit 0 in 37 s, worktree unchanged |
+| An untracked file without the header | `probe-untracked.txt` present; `just ci` | `reuse` names the file, exit 1 |
+| A worktree dirty before the checks | an untracked `probe.toml` with the header; `just ci` | exit 0: the state is compared, not required clean |
+| A check that changes the worktree | the `restore` recipe also appends a line to `mise.toml`; `just ci` | `ci: a check changed the worktree:` and the status, exit 1 |
+| An analyzer violation in a library | `left == right` on two strings in `Jmap.Core.Placeholder`; `just build` | `MA0006` |
+| The clock read directly in `Jmap.Client` | `DateTime.UtcNow` in `Jmap.Client.Placeholder`; `just build` | `RS0030` naming `DateTime.UtcNow`, from the common list |
+| `[SuppressMessage]` in a library | on `Jmap.Core.Placeholder`; `just build` | `RS0030` and `S1309` |
+| `#pragma warning disable` in a library | `#pragma warning disable CA1000` under the header of `Jmap.Core`'s `Placeholder.cs`; `just build` | `S1309` |
+| `#nullable disable` | in the same place; `just build` | `NULL001` |
+| A C# file without the header | the two header lines removed from `Jmap.Mail`'s `Placeholder.cs`; `just build` | `IDE0073` |
+| A public member not in the API lock | `public static int Answer => 0;` on `Jmap.Core.Placeholder`; `just build` | `RS0016` |
+| A package version changed without new lock files | TUnit 1.90.1 changed to 1.90.2 in `Directory.Packages.props`; `just restore` | `NU1004` in each of the three test projects |
+| Reflection hidden from the build-time analyzers | `IsAotCompatible` set to `false` in `Jmap.Mail`, `JsonSerializer.Serialize(object)` in a public method, its API entries, the lock files regenerated; `just restore build test`, then `just aot-smoke` | the build and the tests pass; the publish fails with `AOT analysis error IL3050` and `Trim analysis error IL2026` |
+| A failing assertion | `IsEqualTo("wrong")` in `Jmap.Core.Tests`; `just build test`, then `just aot-test` | 1 of 3 failed on the JIT, exit 2; 1 of 1 failed in the native run of `Jmap.Core.Tests`, exit 2 |
+| `just ci` from a clean clone | `git clone --branch stage-01-foundation` into a directory with no symlink in its path; `just ci` | exit 0; `git status` empty afterwards |
+| A clone under a symlinked path | the same clone under `mktemp -d` (`/var/…`); `just ci` | `MA0211` in `Jmap.Core`, which `.editorconfig` turns off; the same build from the real path (`/private/var/…`) succeeds |
+| CI: locked restore on six runners | the host-generated lock files; [green run](https://github.com/jmap-world/dotnet-jmap-client-library/actions/runs/47374948254) | passed on all six |
+| CI: AOT publish and run with each runner's toolchain | `just aot-smoke` and `just aot-test`, same run | passed on all six, with nothing installed beyond the SDK and `just` |
+| CI: mise installs the pinned SDK and `just` | `jdx/mise-action` with `install_args: dotnet aqua:casey/just`, same run | installed on all six; no fallback was needed |
+| CI: the recipes under the Windows runners' bash | `win-x64` and `win-arm64`, same run | every recipe passed |
+| CI: a Windows checkout passes CSharpier's check | the `Build` step of the two Windows jobs, same run | passed |
+| CI: clean restore time and size | the restore step and `du -sh ~/.nuget/packages` per runner, same run | 15–90 s; 2.4 GB on Linux and macOS, 2.7 GB on Windows (the *Timings* table) |
+| CI: reflection hidden from the build-time analyzers | the probe of the host row above, pushed once to the pull request; [run](https://github.com/jmap-world/dotnet-jmap-client-library/actions/runs/47379073696) | all six `dotnet` jobs failed at "Publish and run the AOT smoke app" with `IL3050` and `IL2026`; `checks` passed; `required` failed. The commit was then dropped. |
+| A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
+
 ### Not verified
 
 - **The `SonarLint.xml` parameter mechanism.** Unused: `S1451` is excluded and `S1200` is kept at
   its default.
-- **A native x64 machine.** x64 ran under emulation only.
 - **`CheckForOverflowUnderflow`'s runtime effect.** It has no build-time signature.
 
 ### Corrections made during the work

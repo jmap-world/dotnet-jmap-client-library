@@ -71,6 +71,8 @@ violations, not on a green run.
 | `S1451` | Stays off. Its reason becomes: `IDE0073` enforces the header. |
 | Rule-counting program | `docs/tools/count-analyzer-rules.cs` is removed. The counts it produced stay in `docs/ANALYZER-CONFIG.md`. |
 | Secrets | The whole history is scanned for secrets in `just ci` |
+| Secrets and the RFC texts | The scan leaves `docs/rfcs` out, in the recipe's own command line: the RFC texts print example tokens and keys. No ignore file or allowlist file exists. Granted by the developer. |
+| Runner labels | `.github/actionlint.yaml` declares `ubuntu-26.04` and `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and holds nothing else. Granted by the developer. |
 | Empty assemblies | Each assembly holds one public placeholder type, so that each test project has one real test. Stage 2 deletes the placeholders. |
 | Delivery | One pull request for the stage. Work is committed locally on a stage branch and pushed once, at the end. A CI failure is fixed by updating the pull request, which is merged when CI is green. |
 | Packages | No new package. The analyzers, CSharpier.MsBuild, PublicApiAnalyzers and TUnit are those `docs/ANALYZER-CONFIG.md` adopts, at its versions. |
@@ -80,6 +82,7 @@ violations, not on a green run.
 ```text
 .editorconfig                  promoted, plus file_header_template
 .gitattributes                 LF everywhere
+.github/actionlint.yaml        the two runner labels actionlint does not know
 .github/workflows/ci.yml
 AGENTS.md  CLAUDE.md           CLAUDE.md is a symlink to AGENTS.md
 BannedSymbols.txt              bans common to every project
@@ -232,9 +235,9 @@ with no annotation; a file without it fails).
 
 - **C# files** are held to it by `IDE0073` at build.
 - **Every other file that can hold a comment** carries it: project files, `.props`, `.targets`,
-  `.slnx`, `nuget.config`, `justfile`, workflow files, `.editorconfig`, `.gitattributes`,
-  `.gitignore`. The files that already carry a header in the `SPDX-FileCopyrightText` form
-  (`mise.toml`, `REUSE.toml`, `.gitignore`) keep it.
+  `.slnx`, `nuget.config`, `justfile`, workflow files, `.github/actionlint.yaml`, `.editorconfig`,
+  `.gitattributes`, `.gitignore`. The files that already carry a header in the
+  `SPDX-FileCopyrightText` form (`mise.toml`, `REUSE.toml`, `.gitignore`) keep it.
 - **`REUSE.toml` stops covering code by glob.** Its code annotation lists only the files that
   cannot hold a comment: `global.json`, `packages.lock.json`, `.claude/settings.json`, and the
   `PublicAPI.*.txt` and `BannedSymbols.txt` files if the analyzers that read them reject a comment
@@ -270,7 +273,7 @@ Recipes run under `mise exec`, so a shell with another .NET on its path still us
 | --- | --- | --- |
 | `reuse` | `reuse lint` | Linux |
 | `workflows` | `actionlint`; `zizmor` at its strictest; `pinact` checks every action is pinned to a commit and its version comment is true | Linux |
-| `secrets` | scans every commit of every ref for secrets | Linux, with full history |
+| `secrets` | scans every commit of every ref for secrets, `docs/rfcs` excepted | Linux, with full history |
 | `versions` | fails unless `global.json` names the SDK `mise.toml` pins | Linux |
 | `mirror` | fails unless every recipe `ci` runs appears in `ci.yml` as a step of the right job | Linux |
 | `restore` | restores the solution in locked mode | all six |
@@ -282,8 +285,9 @@ Recipes run under `mise exec`, so a shell with another .NET on its path still us
 
 The first five are the repository checks; the next five are the .NET gate.
 
-- **No check has an ignore file or an allowlist.** A finding is fixed. Where it cannot be, rule 2
-  applies to linters and scanners as it does to analyzers: the agent stops and reports.
+- **No check has an ignore file or an allowlist** beyond the two cases §3 grants. A finding is
+  fixed. Where it cannot be, rule 2 applies to linters and scanners as it does to analyzers: the
+  agent stops and reports.
 - **`fmt`** is a recipe outside `ci` that runs CSharpier over the solution. Formatting is checked
   by the build.
 
@@ -395,9 +399,6 @@ files; otherwise CI restores fresh.
 
 For the developer's decision if they arise (rule 2):
 
-- **The secrets scan and the RFC texts.** RFCs print example tokens and keys. If the scan reports
-  one, the choices are an allowlist entry for that file, or scanning with the RFC directory
-  excluded. Neither is taken without approval.
 - **`zizmor` at its strictest** may report a pattern the workflow needs. The finding is reported,
   not ignored.
 - **A runner that cannot AOT-publish.** If a platform's runner lacks a working toolchain and none

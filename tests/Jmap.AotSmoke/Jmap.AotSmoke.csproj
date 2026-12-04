@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Jmap.AotSmoke</RootNamespace>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Jmap.Core/Jmap.Core.csproj" />
+    <ProjectReference Include="../../src/Jmap.Mail/Jmap.Mail.csproj" />
+    <ProjectReference Include="../../src/Jmap.Client/Jmap.Client.csproj" />
+    <!-- Rooting each library makes the AOT compiler analyse every member of it, not only what
+         this program or the tests reach. -->
+    <TrimmerRootAssembly Include="Jmap.Core" />
+    <TrimmerRootAssembly Include="Jmap.Mail" />
+    <TrimmerRootAssembly Include="Jmap.Client" />
+  </ItemGroup>
+</Project>
