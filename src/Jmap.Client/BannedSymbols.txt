@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Aryan Ameri
+
+N:System.Text.Json;Nothing above Codec speaks JSON; Exchange passes bytes.

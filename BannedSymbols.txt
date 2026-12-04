@@ -14,3 +14,5 @@ M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);The consu
 M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);The consumer supplies the HttpClient; a library-owned one bypasses their handler pipeline and socket management.
 M:System.Environment.GetEnvironmentVariable(System.String);A library reads no environment; configuration arrives as arguments.
 T:System.Console;A library writes nothing to the console; diagnostics go through ActivitySource or the caller.
+T:System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;A rule is never silenced in source; reshape the code or ask the developer.
+T:System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute;A rule is never silenced in source; reshape the code or ask the developer.

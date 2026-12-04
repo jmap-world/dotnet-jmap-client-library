@@ -279,6 +279,7 @@ command-line tools suffice. The `xcode-select: … requires Xcode` line they pri
 | `CA1062` on extension-block receivers | A classic `this Session session` extension method is reported when it dereferences `session`. The same dereference inside `extension(Session session) { … }` is not. Receivers in extension blocks get no null-guard enforcement; agents must write `ArgumentNullException.ThrowIfNull(receiver)` by convention. |
 | `<param>` on a union crashes the compiler | A `<param>` tag in a `union` declaration's XML doc makes the C# 15 GA compiler fail with `CS1569: Error writing to XML documentation file: Object reference not set`. No rule asks for one; an agent writing one by hand hits this. |
 | `this.` qualification | `dotnet_style_qualification_for_* = false:error` is in `.editorconfig`, but `IDE0003` does not fire during a command-line build, even with `dotnet_diagnostic.IDE0003.severity = error` and on a minimal `this._field`. The editor shows it; the build does not enforce it. |
+| A banned type named only in a signature | BannedApiAnalyzers reports a banned symbol where code uses it or an attribute applies it. A return type, parameter type or property type that is never used in a body is not reported: `Task RunAsync(Stream stream, …)` on an interface in `Jmap.Core` builds. The in-repo analyzer of stage 5 closes this. |
 | Every public throw is a `JmapException` | Part of the deferred JMAP-specific analyzer. |
 | Raw `JsonElement` only in sanctioned escape hatches | The same. |
 
@@ -361,6 +362,21 @@ Runs were on osx-arm64 with SDK 11.0.100, except where a row says Linux. The Lin
 | TUnit runs internal tests | internal classes and internal methods | 6 of 6 ran |
 | `IDE0005` with no doc file | `GenerateDocumentationFile=false` in tests | `EnableGenerateDocumentationFile` as an error |
 | Trailing editorconfig comment | `= none   # …` on `MA0174` | the rule stopped firing |
+
+### The repository gate
+
+Measured in this repository on the macOS host (osx-arm64, SDK 11.0.100), except rows that name CI.
+A planted violation was made in the worktree, observed and discarded.
+
+| Claim | How | Result |
+|---|---|---|
+| Which rule reports `[SuppressMessage]` before the ban | `[SuppressMessage]` on a class and `[UnconditionalSuppressMessage]` on a method in `Jmap.Core`, with only the common list as measured; `dotnet build src/Jmap.Core/Jmap.Core.csproj` | `S1309` on `[SuppressMessage]`; nothing on `[UnconditionalSuppressMessage]`, `Task`, `System.Net`, `System.IO` or `Environment` |
+| The two suppression attributes are banned | the same probe, with the two `T:` entries in the common list | `RS0030` on both attributes; `S1309` as before |
+| Each assembly's own list applies beside the common one | the same probe, with `src/Jmap.Core/BannedSymbols.txt` | `RS0030` on `Task`, `System.Net`, `System.IO` and `Environment` |
+| A namespace-wide entry reaches nested namespaces | `System.Net.Http.HttpMethod.Get` in the same probe, against `N:System.Net` | `RS0030` naming `System.Net` |
+| A banned type named only in a signature | an interface in `Jmap.Core` returning `Task`, taking a `Stream`, with an `IPAddress` property | no `RS0030` (only `RS0016` for the new API); recorded under *Not enforced* |
+| `Jmap.Client`'s own list | `JsonElement.ValueKind` in `Jmap.Client`; `dotnet build src/Jmap.Client/Jmap.Client.csproj` | `RS0030` naming `System.Text.Json` |
+| The common list reaches `Jmap.Client` | `DateTime.UtcNow` in the same probe | `RS0030` naming `DateTime.UtcNow` |
 
 ### Not verified
 

@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Aryan Ameri
+
+N:System.Threading.Tasks;Layers 1 to 3 have no effects; only Jmap.Client is asynchronous.
+N:System.Net;Layers 1 to 3 have no effects; only Jmap.Client touches the network.
+N:System.IO;Layers 1 to 3 have no effects; only Jmap.Client performs I/O.
+T:System.Environment;Layers 1 to 3 have no effects; nothing here reads the environment.

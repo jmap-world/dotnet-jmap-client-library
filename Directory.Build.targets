@@ -3,6 +3,9 @@
 <Project>
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <!-- A project's own list, when it has one, applies beside the common one. -->
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/BannedSymbols.txt"
+                     Condition="Exists('$(MSBuildProjectDirectory)/BannedSymbols.txt')" />
   </ItemGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)Nullable.Guard.targets" />
