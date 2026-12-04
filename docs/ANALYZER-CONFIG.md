@@ -10,7 +10,7 @@ configuration; this document explains them and does not repeat them.
 **Status:** the rules were first measured on a sample library of C# 15 and JMAP-shaped code on
 2026-12-01. The repository was measured on the macOS host (osx-arm64) on 2026-12-05: `just ci`
 passes, with locked restore, the build (0 warnings, 0 errors), the tests on the JIT, the AOT smoke
-app and the native test runs. CI on the six platforms has not yet run.
+app and the native test runs. CI passed the same gate on the six native runners on 2026-12-05.
 
 ---
 
@@ -327,9 +327,24 @@ reflection by setting `IsAotCompatible` to `false` in one project instead.
 Native AOT does not cross-compile, so each of the six platforms is verified on its own CI runner,
 and the macOS host verifies `osx-arm64`.
 
-**Toolchain:** a C compiler and linker. On macOS the Xcode command-line tools suffice. The
-`xcode-select: … requires Xcode` line they print, and the linker's notes about debug-map objects,
+**Toolchain:** a C compiler and linker. Each runner image ships one that the AOT compiler finds
+without setup, so the workflow installs only the SDK and `just`. On macOS the Xcode command-line
+tools suffice. The `xcode-select: … requires Xcode` line they print, the linker's notes about
+debug-map objects, and the alignment notes on `osx-x64` about the runtime's own native libraries
 are harmless.
+
+**Timings** (CI, 2026-12-05, clean runners, no package cache):
+
+| Runner | Install SDK and `just` | Locked restore | Build | Tests (JIT) | Smoke publish and run | Native test publish and run | Package cache |
+|---|---|---|---|---|---|---|---|
+| `linux-x64` | 14 s | 24 s | 11 s | 3 s | 7 s | 101 s | 2.4 GB |
+| `linux-arm64` | 13 s | 15 s | 11 s | 2 s | 8 s | 98 s | 2.4 GB |
+| `win-x64` | 32 s | 90 s | 12 s | 4 s | 13 s | 107 s | 2.7 GB |
+| `win-arm64` | 110 s | 65 s | 10 s | 3 s | 15 s | 111 s | 2.7 GB |
+| `osx-x64` | 40 s | 25 s | 18 s | 3 s | 19 s | 125 s | 2.4 GB |
+| `osx-arm64` | 29 s | 27 s | 13 s | 2 s | 10 s | 148 s | 2.4 GB |
+
+No restore comes near three minutes, so CI keeps no package cache and restores fresh.
 
 **Lock files:** each project locks seven sections, the framework and the six platforms, so a locked
 restore succeeds on any of them. They are generated on the macOS host. A fresh machine downloads
@@ -478,13 +493,19 @@ A planted violation was made in the worktree, observed and discarded.
 | A failing assertion | `IsEqualTo("wrong")` in `Jmap.Core.Tests`; `just build test`, then `just aot-test` | 1 of 3 failed on the JIT, exit 2; 1 of 1 failed in the native run of `Jmap.Core.Tests`, exit 2 |
 | `just ci` from a clean clone | `git clone --branch stage-01-foundation` into a directory with no symlink in its path; `just ci` | exit 0; `git status` empty afterwards |
 | A clone under a symlinked path | the same clone under `mktemp -d` (`/var/…`); `just ci` | `MA0211` in `Jmap.Core`, which `.editorconfig` turns off; the same build from the real path (`/private/var/…`) succeeds |
+| CI: locked restore on six runners | the host-generated lock files; [green run](https://github.com/jmap-world/dotnet-jmap-client-library/actions/runs/47374948254) | passed on all six |
+| CI: AOT publish and run with each runner's toolchain | `just aot-smoke` and `just aot-test`, same run | passed on all six, with nothing installed beyond the SDK and `just` |
+| CI: mise installs the pinned SDK and `just` | `jdx/mise-action` with `install_args: dotnet aqua:casey/just`, same run | installed on all six; no fallback was needed |
+| CI: the recipes under the Windows runners' bash | `win-x64` and `win-arm64`, same run | every recipe passed |
+| CI: a Windows checkout passes CSharpier's check | the `Build` step of the two Windows jobs, same run | passed |
+| CI: clean restore time and size | the restore step and `du -sh ~/.nuget/packages` per runner, same run | 15–90 s; 2.4 GB on Linux and macOS, 2.7 GB on Windows (the *Timings* table) |
+| CI: reflection hidden from the build-time analyzers | the probe of the host row above, pushed once to the pull request; [run](https://github.com/jmap-world/dotnet-jmap-client-library/actions/runs/47379073696) | all six `dotnet` jobs failed at "Publish and run the AOT smoke app" with `IL3050` and `IL2026`; `checks` passed; `required` failed. The commit was then dropped. |
 | A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
 
 ### Not verified
 
 - **The `SonarLint.xml` parameter mechanism.** Unused: `S1451` is excluded and `S1200` is kept at
   its default.
-- **A native x64 machine.** No x64 machine has run the gate yet.
 - **`CheckForOverflowUnderflow`'s runtime effect.** It has no build-time signature.
 
 ### Corrections made during the work
