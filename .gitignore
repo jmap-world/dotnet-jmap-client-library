@@ -6,6 +6,9 @@ bin/
 obj/
 TestResults/
 
+# Native executables the AOT recipes publish
+artifacts/
+
 # Local scratch work
 .scratch/
 
