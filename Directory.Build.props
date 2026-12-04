@@ -1,0 +1,45 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- The six platforms the AOT checks publish for. Native AOT compiles only for the machine it
+         runs on, so each is proven on its own CI runner. Every restore locks all six, so a locked
+         restore succeeds on any of them. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64;win-x64;win-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+    <!-- 15 is already the net11.0 default; pinning it means an SDK bump cannot move the language. -->
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <Features>strict</Features>
+    <WarningLevel>9999</WarningLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <!-- Overflow throws where the arithmetic goes wrong instead of becoming a wrong request; code
+         that wants wrapping says unchecked. -->
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <MeziantouAnalysisMode>all-errors</MeziantouAnalysisMode>
+
+    <!-- Also what makes IDE0005 run during the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- An unformatted file fails the build rather than waiting for a separate gate. -->
+    <CSharpier_Check>true</CSharpier_Check>
+
+    <!-- A known-vulnerable package fails restore, direct or transitive, so none reaches a
+         consumer's graph. An audit source that cannot be reached only warns: the network is not
+         the code. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1905</WarningsNotAsErrors>
+
+    <!-- Content hashes for the whole graph, and any graph change shows as a lock-file diff. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</RestoreLockedMode>
+  </PropertyGroup>
+</Project>

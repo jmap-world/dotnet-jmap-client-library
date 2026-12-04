@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- Every project, source and test alike. GlobalPackageReference adds them with PrivateAssets=all
+       and no compile or runtime assets, so they contribute rules and nothing a consumer inherits. -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Meziantou.Analyzer" Version="3.0.344" />
+    <GlobalPackageReference Include="Roslynator.Analyzers" Version="5.0.1" />
+    <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
+    <GlobalPackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" />
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+    <GlobalPackageReference Include="Nullable.Extended.Analyzer" Version="1.19.0" />
+    <GlobalPackageReference Include="CSharpier.MsBuild" Version="1.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The library only: the public surface is what it locks. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
+    <PackageVersion Include="TUnit" Version="1.90.1" />
+  </ItemGroup>
+</Project>

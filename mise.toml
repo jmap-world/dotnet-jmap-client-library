@@ -2,6 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 [tools]
+# -- .NET -------------------------------------------------------------------
+# global.json repeats this version; `just versions` keeps the two equal.
+dotnet = "11.0.100"
+
 # -- Licence tooling --------------------------------------------------------
 # mise's pipx backend shells out to uv, so uv is listed first.
 # Held at 0.13.7: later uv releases fail mise 2026.12.1's aqua attestation

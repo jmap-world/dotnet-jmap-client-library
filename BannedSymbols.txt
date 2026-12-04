@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Aryan Ameri
+
+P:System.DateTime.Now;Read the clock through the injected TimeProvider.
+P:System.DateTime.UtcNow;Read the clock through the injected TimeProvider.
+P:System.DateTime.Today;Read the clock through the injected TimeProvider.
+P:System.DateTimeOffset.Now;Read the clock through the injected TimeProvider.
+P:System.DateTimeOffset.UtcNow;Read the clock through the injected TimeProvider.
+P:System.TimeProvider.System;The consumer supplies the TimeProvider; the library never picks one.
+M:System.Guid.NewGuid;Identifiers the library mints come from a per-request counter, so a request is reproducible.
+T:System.Random;Randomness is an argument, so a request is reproducible.
+M:System.Net.Http.HttpClient.#ctor;The consumer supplies the HttpClient; a library-owned one bypasses their handler pipeline and socket management.
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);The consumer supplies the HttpClient; a library-owned one bypasses their handler pipeline and socket management.
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);The consumer supplies the HttpClient; a library-owned one bypasses their handler pipeline and socket management.
+M:System.Environment.GetEnvironmentVariable(System.String);A library reads no environment; configuration arrives as arguments.
+T:System.Console;A library writes nothing to the console; diagnostics go through ActivitySource or the caller.

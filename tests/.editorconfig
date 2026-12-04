@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Aryan Ameri
+
+[*.cs]
+
+# Test methods return Task because assertions are awaited, but they are named after a behaviour,
+# not an operation anyone awaits; TUnit discovers them, nothing calls them.
+dotnet_diagnostic.MA0137.severity = none
+dotnet_diagnostic.S4261.severity = none
+
+# Tests are not public surface and carry no XML docs. The doc file is still generated, because
+# without it IDE0005 cannot run during the build and unused usings would go unreported.
+dotnet_diagnostic.CS1591.severity = none
+
+# An awaited TUnit assertion returns the asserted value; discarding it is how every assertion reads.
+dotnet_diagnostic.IDE0058.severity = none

@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- Copyright (c) 2026 Aryan Ameri -->
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Jmap.Core/Jmap.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Jmap.Core.Tests/Jmap.Core.Tests.csproj" />
+  </Folder>
+</Solution>
