@@ -448,6 +448,7 @@ A planted violation was made in the worktree, observed and discarded.
 | A runtime dependency of a shipped assembly | `PrivateAssets="all"` removed from `Jmap.Core`'s PublicApiAnalyzers reference; lock files regenerated; build | `DEPEND001` naming the package |
 | A shipped project the layer table does not name | `src/Jmap.Probe/` referencing `Jmap.Core`; build of that project | `LAYER001`: an unnamed project may reference nothing |
 | `PrivateAssets` is compared without case | `PrivateAssets="All"` in `Jmap.Core`; locked restore and build | no error; build succeeds |
+| A shipped project that grants itself references | `src/Jmap.Probe/` setting `AllowedProjectReferences` to `Jmap.Core;Jmap.Client` in its own file and referencing both; build of that project | before the guard cleared the property: build succeeds; after: `LAYER001` |
 | A code file without the header | the two header lines removed from `tests/Jmap.AotSmoke/Jmap.AotSmoke.csproj`; `reuse lint` with the old globs, then with the rewritten `REUSE.toml` | compliant, because a glob covered it; then that file, and no other, under "missing copyright and licensing information" |
 | Documents that quote the header | `reuse spdx` for `AGENTS.md` and the stage 1 plan | `CC-BY-4.0` and `CC0-1.0`: the annotations override the quoted lines |
 | A comment line in the API lock | `; probe`, `// probe` and `# probe` in turn as line 2 of `src/Jmap.Core/PublicAPI.Unshipped.txt`; build | `RS0017` each time: the line is read as a symbol, so the API lock files stay in `REUSE.toml` |
@@ -456,6 +457,7 @@ A planted violation was made in the worktree, observed and discarded.
 | `global.json` names another SDK than `mise.toml` | `11.0.101` in `global.json`; `just versions` | `versions: mise.toml pins dotnet '11.0.100' and global.json names '11.0.101'`, exit 1 |
 | A secret on another branch | a fabricated `ghp_` token committed on a local branch `probe-secret`; `just secrets` from `stage-01-foundation` | `github-pat` in `probe.txt` at that commit, exit 1; after the branch is deleted, no leaks, exit 0 |
 | A shallow clone | `git clone --depth 1` of the branch; `just secrets` in it | `secrets: this is a shallow clone; the scan needs the whole history`, exit 1 |
+| A secret added and removed on a merged branch | a scratch repository: a `ghp_` token added and removed on a branch, merged with `--no-ff` after `main` moved, the branch deleted; `just secrets` | with the path filter alone, 2 of 5 commits scanned and no leaks; with `--full-history`, `github-pat` in `probe.txt`, exit 1 |
 | The workflow passes its own checks | `just workflows mirror` | actionlint and pinact silent; zizmor "No findings to report"; exit 0 |
 | An action referenced by tag | the first `actions/checkout` changed to `@v7`; `just workflows` | zizmor `unpinned-uses` (high) on that line, exit 1 |
 | A gate recipe the workflow does not run | `fmt` added to `_gate`; `just mirror` | `mirror: .github/workflows/ci.yml: the job dotnet has no step 'run: just fmt'`, exit 1 |

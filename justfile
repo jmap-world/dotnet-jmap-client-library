@@ -45,6 +45,7 @@ workflows:
 # A shallow clone holds too little history to scan, so the recipe refuses one. docs/rfcs is left
 # out, by the developer's decision of 2026-12-05: the RFC texts print example tokens and keys.
 # --ignore-gitleaks-allow reports a secret whatever comment sits beside it.
+# --full-history keeps git from skipping commits, which a path filter otherwise turns on.
 
 # Fail on a secret anywhere in the history of every ref
 [script("mise", "exec", "--", "bash", "-euo", "pipefail")]
@@ -54,7 +55,7 @@ secrets:
       exit 1
     fi
     betterleaks git --ignore-gitleaks-allow --redact --verbose --no-color --no-banner \
-      --log-opts="--all -- . :(exclude)docs/rfcs" .
+      --log-opts="--full-history --all -- . :(exclude)docs/rfcs" .
 
 # Fail unless global.json names the SDK mise.toml pins
 [script("mise", "exec", "--", "bash", "-euo", "pipefail")]
