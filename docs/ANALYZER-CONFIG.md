@@ -377,6 +377,10 @@ A planted violation was made in the worktree, observed and discarded.
 | A banned type named only in a signature | an interface in `Jmap.Core` returning `Task`, taking a `Stream`, with an `IPAddress` property | no `RS0030` (only `RS0016` for the new API); recorded under *Not enforced* |
 | `Jmap.Client`'s own list | `JsonElement.ValueKind` in `Jmap.Client`; `dotnet build src/Jmap.Client/Jmap.Client.csproj` | `RS0030` naming `System.Text.Json` |
 | The common list reaches `Jmap.Client` | `DateTime.UtcNow` in the same probe | `RS0030` naming `DateTime.UtcNow` |
+| A reference against the layer direction | `Jmap.Mail` references `Jmap.Client`; locked restore, then lock files regenerated with `--force-evaluate` and a build | before the guard: `NU1004` from the locked restore, then the build succeeds; with the guard: `LAYER001` |
+| A runtime dependency of a shipped assembly | `PrivateAssets="all"` removed from `Jmap.Core`'s PublicApiAnalyzers reference; lock files regenerated; build | `DEPEND001` naming the package |
+| A shipped project the layer table does not name | `src/Jmap.Probe/` referencing `Jmap.Core`; build of that project | `LAYER001`: an unnamed project may reference nothing |
+| `PrivateAssets` is compared without case | `PrivateAssets="All"` in `Jmap.Core`; locked restore and build | no error; build succeeds |
 
 ### Not verified
 
