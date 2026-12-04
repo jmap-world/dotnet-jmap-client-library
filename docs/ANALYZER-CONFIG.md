@@ -460,6 +460,16 @@ A planted violation was made in the worktree, observed and discarded.
 | An untracked file without the header | `probe-untracked.txt` present; `just ci` | `reuse` names the file, exit 1 |
 | A worktree dirty before the checks | an untracked `probe.toml` with the header; `just ci` | exit 0: the state is compared, not required clean |
 | A check that changes the worktree | the `restore` recipe also appends a line to `mise.toml`; `just ci` | `ci: a check changed the worktree:` and the status, exit 1 |
+| An analyzer violation in a library | `left == right` on two strings in `Jmap.Core.Placeholder`; `just build` | `MA0006` |
+| The clock read directly in `Jmap.Client` | `DateTime.UtcNow` in `Jmap.Client.Placeholder`; `just build` | `RS0030` naming `DateTime.UtcNow`, from the common list |
+| `[SuppressMessage]` in a library | on `Jmap.Core.Placeholder`; `just build` | `RS0030` and `S1309` |
+| `#pragma warning disable` in a library | `#pragma warning disable CA1000` under the header of `Jmap.Core`'s `Placeholder.cs`; `just build` | `S1309` |
+| `#nullable disable` | in the same place; `just build` | `NULL001` |
+| A C# file without the header | the two header lines removed from `Jmap.Mail`'s `Placeholder.cs`; `just build` | `IDE0073` |
+| A public member not in the API lock | `public static int Answer => 0;` on `Jmap.Core.Placeholder`; `just build` | `RS0016` |
+| A package version changed without new lock files | TUnit 1.90.1 changed to 1.90.2 in `Directory.Packages.props`; `just restore` | `NU1004` in each of the three test projects |
+| Reflection hidden from the build-time analyzers | `IsAotCompatible` set to `false` in `Jmap.Mail`, `JsonSerializer.Serialize(object)` in a public method, its API entries, the lock files regenerated; `just restore build test`, then `just aot-smoke` | the build and the tests pass; the publish fails with `AOT analysis error IL3050` and `Trim analysis error IL2026` |
+| A failing assertion | `IsEqualTo("wrong")` in `Jmap.Core.Tests`; `just build test`, then `just aot-test` | 1 of 3 failed on the JIT, exit 2; 1 of 1 failed in the native run of `Jmap.Core.Tests`, exit 2 |
 | A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
 
 ### Not verified
