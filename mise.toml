@@ -13,3 +13,14 @@ dotnet = "11.0.100"
 # Raise once mise accepts the new signer; do not disable verification.
 uv = "0.13.7"
 "pipx:reuse" = "6.3.0"
+
+# -- Recipes ----------------------------------------------------------------
+"aqua:casey/just" = "1.59.0"
+# jq reads global.json and just's own recipe list in the consistency checks.
+"aqua:jqlang/jq" = "1.8.2"
+
+# -- Workflow and history checks --------------------------------------------
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:zizmorcore/zizmor" = "1.33.1"
+"aqua:suzuki-shunsuke/pinact" = "5.0.2"
+"aqua:betterleaks/betterleaks" = "1.10.1"

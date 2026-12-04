@@ -385,6 +385,11 @@ A planted violation was made in the worktree, observed and discarded.
 | Documents that quote the header | `reuse spdx` for `AGENTS.md` and the stage 1 plan | `CC-BY-4.0` and `CC0-1.0`: the annotations override the quoted lines |
 | A comment line in the API lock | `; probe`, `// probe` and `# probe` in turn as line 2 of `src/Jmap.Core/PublicAPI.Unshipped.txt`; build | `RS0017` each time: the line is read as a symbol, so the API lock files stay in `REUSE.toml` |
 | A comment line in a banned list | the four `BannedSymbols.txt` files open with two `//` header lines | accepted: their bans fire (above) |
+| The .NET gate as recipes | `just reuse restore build test aot-smoke aot-test` | exit 0; 0 warnings; 3 tests on the JIT; the smoke app exits 0; 1 test in each native run |
+| `global.json` names another SDK than `mise.toml` | `11.0.101` in `global.json`; `just versions` | `versions: mise.toml pins dotnet '11.0.100' and global.json names '11.0.101'`, exit 1 |
+| A secret on another branch | a fabricated `ghp_` token committed on a local branch `probe-secret`; `just secrets` from `stage-01-foundation` | `github-pat` in `probe.txt` at that commit, exit 1; after the branch is deleted, no leaks, exit 0 |
+| A shallow clone | `git clone --depth 1` of the branch; `just secrets` in it | `secrets: this is a shallow clone; the scan needs the whole history`, exit 1 |
+| A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
 
 ### Not verified
 
