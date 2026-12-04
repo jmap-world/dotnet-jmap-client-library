@@ -48,7 +48,7 @@ violations, not on a green run.
 - The in-repo analyzer and its `netstandard2.0` project (stage 5).
 - Property testing, fuzzing or compile-failure tests (stage 6).
 - NuGet package metadata, SourceLink or packing (stage 24).
-- Pre-commit hooks, a dependency-update bot, a whitespace check.
+- Markdown lint, pre-commit hooks, a dependency-update bot, a whitespace check.
 - New package versions. Every package stays at the version measured.
 
 ### Anti-goals
@@ -81,7 +81,6 @@ violations, not on a green run.
 .editorconfig                  promoted, plus file_header_template
 .gitattributes                 LF everywhere
 .github/workflows/ci.yml
-.markdownlint-cli2.jsonc
 AGENTS.md  CLAUDE.md           CLAUDE.md is a symlink to AGENTS.md
 BannedSymbols.txt              bans common to every project
 Directory.Build.props          promoted, six platforms
@@ -234,8 +233,8 @@ with no annotation; a file without it fails).
 - **C# files** are held to it by `IDE0073` at build.
 - **Every other file that can hold a comment** carries it: project files, `.props`, `.targets`,
   `.slnx`, `nuget.config`, `justfile`, workflow files, `.editorconfig`, `.gitattributes`,
-  `.gitignore`, `.markdownlint-cli2.jsonc`. The files that already carry a header in the
-  `SPDX-FileCopyrightText` form (`mise.toml`, `REUSE.toml`, `.gitignore`) keep it.
+  `.gitignore`. The files that already carry a header in the `SPDX-FileCopyrightText` form
+  (`mise.toml`, `REUSE.toml`, `.gitignore`) keep it.
 - **`REUSE.toml` stops covering code by glob.** Its code annotation lists only the files that
   cannot hold a comment: `global.json`, `packages.lock.json`, `.claude/settings.json`, and the
   `PublicAPI.*.txt` and `BannedSymbols.txt` files if the analyzers that read them reject a comment
@@ -255,7 +254,6 @@ the latest stable when the PLAN is written.
 | `dotnet` 11.0.100 | everything .NET; `global.json` repeats the version |
 | `just` | the recipes |
 | `uv`, `reuse` | REUSE compliance (already pinned) |
-| `node`, `markdownlint-cli2` | Markdown lint |
 | `actionlint`, `zizmor`, `pinact` | workflow lint, workflow audit, action pins |
 | `betterleaks` | the secrets scan |
 | `jq` | reading `just`'s recipe list in the consistency checks, if the PLAN needs it |
@@ -271,7 +269,6 @@ Recipes run under `mise exec`, so a shell with another .NET on its path still us
 | Recipe | Does | Runs in CI on |
 | --- | --- | --- |
 | `reuse` | `reuse lint` | Linux |
-| `markdown` | lints every tracked Markdown file | Linux |
 | `workflows` | `actionlint`; `zizmor` at its strictest; `pinact` checks every action is pinned to a commit and its version comment is true | Linux |
 | `secrets` | scans every commit of every ref for secrets | Linux, with full history |
 | `versions` | fails unless `global.json` names the SDK `mise.toml` pins | Linux |
@@ -283,10 +280,8 @@ Recipes run under `mise exec`, so a shell with another .NET on its path still us
 | `aot-test` | publishes each test project as a native executable and runs it | all six |
 | `ci` | all of the above, then fails if any of them changed the worktree | the host |
 
-The first six are the repository checks; the next five are the .NET gate.
+The first five are the repository checks; the next five are the .NET gate.
 
-- **Markdown lint** allows 100 columns, exempts tables and code blocks, and honours no inline
-  configuration. The RFC texts are not Markdown and are not linted.
 - **No check has an ignore file or an allowlist.** A finding is fixed. Where it cannot be, rule 2
   applies to linters and scanners as it does to analyzers: the agent stops and reports.
 - **`fmt`** is a recipe outside `ci` that runs CSharpier over the solution. Formatting is checked
@@ -298,7 +293,7 @@ One workflow, `ci.yml`, on every push and every pull request.
 
 | Job | Runner | Steps |
 | --- | --- | --- |
-| `checks` | `ubuntu-26.04` | the six repository checks, one step each |
+| `checks` | `ubuntu-26.04` | the five repository checks, one step each |
 | `dotnet` | a matrix of the six runners of §7 | the five .NET gate recipes, one step each |
 | `required` | `ubuntu-26.04` | fails unless both jobs above succeeded on every runner |
 
@@ -360,7 +355,6 @@ verification log with what was planted and what reported it.
 | A package reference in `Jmap.Core` without `PrivateAssets="all"` | `build`, the dependency guard |
 | Reflection in a library, hidden from the build-time analyzers | `aot-smoke`, `IL2026` or `IL3050` from the AOT compiler |
 | A failing assertion | `test`, and `aot-test` |
-| A Markdown line over the limit | `markdown` |
 | An action referenced by tag | `workflows` |
 | A fabricated credential committed on a local throwaway branch | `secrets` |
 | `global.json` naming another SDK | `versions` |
@@ -393,7 +387,6 @@ and whatever a runner then does differently is fixed in the pull request.
 | Does BannedApiAnalyzers honour a namespace-wide entry, nested namespaces included? | host |
 | Do `PublicAPI.*.txt` and `BannedSymbols.txt` accept a comment line? | host |
 | Which rule reports `[SuppressMessage]` before the ban is added? | host |
-| Do the existing Markdown documents pass the lint? | host |
 
 If the clean restore is slow enough to matter, the PLAN adds a package cache keyed on the lock
 files; otherwise CI restores fresh.
@@ -405,9 +398,6 @@ For the developer's decision if they arise (rule 2):
 - **The secrets scan and the RFC texts.** RFCs print example tokens and keys. If the scan reports
   one, the choices are an allowlist entry for that file, or scanning with the RFC directory
   excluded. Neither is taken without approval.
-- **Markdown lint and the existing documents.** `ARCHITECTURE.md` and the umbrella are reshaped to
-  pass, in layout only. If a rule cannot be met without changing what a document says, that rule
-  is reported.
 - **`zizmor` at its strictest** may report a pattern the workflow needs. The finding is reported,
   not ignored.
 - **A runner that cannot AOT-publish.** If a platform's runner lacks a working toolchain and none

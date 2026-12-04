@@ -219,8 +219,7 @@ when" adds to rule 1; it never replaces it.
   - a `justfile` whose `ci` recipe is mirrored job for job by the CI workflow;
   - REUSE compliance, with an inline SPDX header on every code file and a check that fails on one
     without;
-  - agent instructions (`AGENTS.md`, `CLAUDE.md`), Markdown and workflow linting, and a secrets
-    scan;
+  - agent instructions (`AGENTS.md`, `CLAUDE.md`), workflow linting and a secrets scan;
   - the RFC texts under `docs/rfcs/`.
 - **Stops at:** no library behaviour. The sample code in `.scratch/measure/` is measurement
   material and is not carried over.
