@@ -389,6 +389,14 @@ A planted violation was made in the worktree, observed and discarded.
 | `global.json` names another SDK than `mise.toml` | `11.0.101` in `global.json`; `just versions` | `versions: mise.toml pins dotnet '11.0.100' and global.json names '11.0.101'`, exit 1 |
 | A secret on another branch | a fabricated `ghp_` token committed on a local branch `probe-secret`; `just secrets` from `stage-01-foundation` | `github-pat` in `probe.txt` at that commit, exit 1; after the branch is deleted, no leaks, exit 0 |
 | A shallow clone | `git clone --depth 1` of the branch; `just secrets` in it | `secrets: this is a shallow clone; the scan needs the whole history`, exit 1 |
+| The workflow passes its own checks | `just workflows mirror` | actionlint and pinact silent; zizmor "No findings to report"; exit 0 |
+| An action referenced by tag | the first `actions/checkout` changed to `@v7`; `just workflows` | zizmor `unpinned-uses` (high) on that line, exit 1 |
+| A gate recipe the workflow does not run | `fmt` added to `_gate`; `just mirror` | `mirror: .github/workflows/ci.yml: the job dotnet has no step 'run: just fmt'`, exit 1 |
+| A gate step in the wrong job | the `Build` step moved from `dotnet` to `checks`; `just mirror` | `… the job dotnet has no step 'run: just build'`, exit 1 |
+| Everything on the host | `just ci` | exit 0 in 37 s, worktree unchanged |
+| An untracked file without the header | `probe-untracked.txt` present; `just ci` | `reuse` names the file, exit 1 |
+| A worktree dirty before the checks | an untracked `probe.toml` with the header; `just ci` | exit 0: the state is compared, not required clean |
+| A check that changes the worktree | the `restore` recipe also appends a line to `mise.toml`; `just ci` | `ci: a check changed the worktree:` and the status, exit 1 |
 | A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
 
 ### Not verified

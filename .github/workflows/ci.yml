@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Aryan Ameri
+
+name: CI
+
+# No path filters: `required` must report on every change. A stage's branch is pushed only as its
+# pull request, so these two triggers cover every push without running one twice.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to a pull request supersedes its run; each commit on main keeps its own.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# `just mirror` requires every recipe of `just ci` to be a step here: the repository checks in
+# `checks`, the .NET gate in `dotnet`.
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out the whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install the tools mise.toml pins
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.1
+          sha256: 54d8ad3a649752eebefb30d4e9bc6febc9f158fc6f472ff51a38e6a777c3a610
+
+      - name: Check licence and copyright information
+        run: just reuse
+
+      - name: Lint and audit the workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just workflows
+
+      - name: Scan the history for secrets
+        run: just secrets
+
+      - name: Check global.json names the SDK mise.toml pins
+        run: just versions
+
+      - name: Check this workflow runs every recipe of just ci
+        run: just mirror
+
+      - name: Check the recipes left the worktree unchanged
+        run: git diff --exit-code && test -z "$(git status --porcelain --untracked-files=all)"
+
+  dotnet:
+    name: dotnet (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the repository
+    strategy:
+      # One platform failing does not cancel the others, so a failure shows which it affects.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-26.04
+            mise-sha256: 54d8ad3a649752eebefb30d4e9bc6febc9f158fc6f472ff51a38e6a777c3a610
+          - platform: linux-arm64
+            runner: ubuntu-26.04-arm
+            mise-sha256: a82a02048e4802535fa703a2d197885f64a840c97bb5592ca81a1a020a9e864f
+          - platform: win-x64
+            runner: windows-2025
+            mise-sha256: c2827fe3958e945835c239ba2175c47281afec995c9c396c62580c575d86ac38
+          - platform: win-arm64
+            runner: windows-11-arm
+            mise-sha256: cc707891ee46f3a2d8cd1b349ac48018c777290e27714456db07cf8abb78bb45
+          - platform: osx-x64
+            runner: macos-26-intel
+            mise-sha256: 4f78396de8ec510ea63bddda771071fe33a09d126363256930ab7c7c1f4c634c
+          - platform: osx-arm64
+            runner: macos-26
+            mise-sha256: 02d17fa1533dab5ecc6d81f61542c25a5a48185d7ac1f8d82e8a9be2334b8f05
+    env:
+      # Only dotnet and just are installed here; the recipes' `mise exec` must not fetch the rest.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dotnet and just as mise.toml pins them
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.1
+          sha256: ${{ matrix.mise-sha256 }}
+          install_args: dotnet aqua:casey/just
+
+      - name: Restore in locked mode
+        run: just restore
+
+      - name: Report the size of the package cache
+        run: du -sh ~/.nuget/packages
+
+      - name: Build
+        run: just build
+
+      - name: Test on the JIT
+        run: just test
+
+      - name: Publish and run the AOT smoke app
+        run: just aot-smoke
+
+      - name: Publish and run the tests as native executables
+        run: just aot-test
+
+      - name: Check the recipes left the worktree unchanged
+        run: git diff --exit-code && test -z "$(git status --porcelain --untracked-files=all)"
+
+  # The one check a branch rule needs to name, so the job list can change without touching the
+  # rule. GitHub counts a skipped required check as passing, so this always runs and treats a
+  # skipped or cancelled job as a failure.
+  required:
+    name: required
+    needs: [checks, dotnet]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${RESULTS}; do
+            if [[ "${result}" != success ]]; then
+              echo "a required job ended ${result}" >&2
+              exit 1
+            fi
+          done

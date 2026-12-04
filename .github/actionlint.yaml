@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Aryan Ameri
+
+# actionlint 1.7.12's built-in runner list predates ubuntu-26.04, which is a GitHub-hosted
+# runner, not a self-hosted one. These two labels are all this file may hold: the developer
+# granted this one case on 2026-12-05.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+    - ubuntu-26.04-arm
