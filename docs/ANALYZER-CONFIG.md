@@ -386,6 +386,10 @@ Each of these fails silently or misleads.
     lock files with `--force-evaluate` to see the guard.
 15. **A `#pragma` cannot hide reflection for a probe.** `S1309` fails the build first. Setting
     `IsAotCompatible` to `false` in one project hides it from the build-time analyzers instead.
+16. **A build entered through a symlinked path loses `.editorconfig`.** On macOS, `mktemp -d`
+    returns a path under `/var`, a symlink to `/private/var`. A clone there, built from that path,
+    reported `MA0211`, which `.editorconfig` turns off; built from its real path, it passed. Build
+    from a path without a symlink in it.
 
 ## Verification log
 
@@ -470,6 +474,8 @@ A planted violation was made in the worktree, observed and discarded.
 | A package version changed without new lock files | TUnit 1.90.1 changed to 1.90.2 in `Directory.Packages.props`; `just restore` | `NU1004` in each of the three test projects |
 | Reflection hidden from the build-time analyzers | `IsAotCompatible` set to `false` in `Jmap.Mail`, `JsonSerializer.Serialize(object)` in a public method, its API entries, the lock files regenerated; `just restore build test`, then `just aot-smoke` | the build and the tests pass; the publish fails with `AOT analysis error IL3050` and `Trim analysis error IL2026` |
 | A failing assertion | `IsEqualTo("wrong")` in `Jmap.Core.Tests`; `just build test`, then `just aot-test` | 1 of 3 failed on the JIT, exit 2; 1 of 1 failed in the native run of `Jmap.Core.Tests`, exit 2 |
+| `just ci` from a clean clone | `git clone --branch stage-01-foundation` into a directory with no symlink in its path; `just ci` | exit 0; `git status` empty afterwards |
+| A clone under a symlinked path | the same clone under `mktemp -d` (`/var/…`); `just ci` | `MA0211` in `Jmap.Core`, which `.editorconfig` turns off; the same build from the real path (`/private/var/…`) succeeds |
 | A C# file laid out differently from CSharpier's output | the property in `src/Jmap.Core/Placeholder.cs` broken over two lines with extra spaces; `just build`, then `just fmt` | `Placeholder.cs : error : Was not formatted.`; after `fmt` the file is back as committed |
 
 ### Not verified
