@@ -13,6 +13,8 @@
        is not named here may reference nothing. -->
   <PropertyGroup>
     <IsShippedProject Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/'))">true</IsShippedProject>
+    <!-- Cleared first, so a value set in a project file is never kept. -->
+    <AllowedProjectReferences />
     <AllowedProjectReferences Condition="'$(MSBuildProjectName)' == 'Jmap.Mail'">Jmap.Core</AllowedProjectReferences>
     <AllowedProjectReferences Condition="'$(MSBuildProjectName)' == 'Jmap.Client'">Jmap.Core</AllowedProjectReferences>
   </PropertyGroup>
